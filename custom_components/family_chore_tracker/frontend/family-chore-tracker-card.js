@@ -12,7 +12,7 @@
  *
  * Card options (all optional):
  *   type: custom:family-chore-tracker-card   (or family-chore-tracker-my-chores-card, ...)
- *   entity: sensor.chores_due
+ *   entity: sensor.chores_due  # leave out to find the Family Chore Tracker sensor itself
  *   title: Chores
  *   due: all | overdue | today | week | month | <number of days ahead>
  *   person: "" (everyone) | a member's name | "me" (whoever is signed in) | Anyone
@@ -24,7 +24,7 @@
  *   show_add: true           # an Add chore button that opens a form in the card
  */
 
-const CARD_VERSION = "1.2.0";
+const CARD_VERSION = "1.2.1";
 
 // The newest Home Assistant connection any card has seen; the settings form
 // uses it to offer the list's members.
@@ -107,17 +107,29 @@ class ChoreTrackerCard extends HTMLElement {
     this._local = null;
   }
 
+  /** Find the Family Chore Tracker sensor, whatever its entity id is. */
   static _sensor(hass) {
+    const states = hass?.states ?? {};
+    const ids = Object.keys(states).filter((id) => id.startsWith("sensor."));
     const entity =
-      Object.keys(hass?.states ?? {}).find((id) => id.startsWith("sensor.") && id.endsWith("chores_due")) ||
+      ids.find((id) => states[id]?.attributes?.integration === "family_chore_tracker") ||
+      ids.find((id) => id.endsWith("chores_due") && Array.isArray(states[id]?.attributes?.chores)) ||
+      ids.find((id) => Array.isArray(states[id]?.attributes?.chores) && Array.isArray(states[id]?.attributes?.need_helper)) ||
       "sensor.chores_due";
-    return { entity, state: hass?.states?.[entity] };
+    return { entity, state: states[entity] };
+  }
+
+  /** The sensor this card reads: the one set in `entity`, or the one found. */
+  _entityId() {
+    const set = this._config?.entity;
+    if (set && this._hass?.states?.[set]) return set;
+    return ChoreTrackerCard._sensor(this._hass).entity;
   }
 
   /** The starting settings when the card is picked in Add card. */
   static getStubConfig(hass) {
     if (hass) latestHass = hass;
-    return { entity: this._sensor(hass).entity, title: "All chores", due: "all" };
+    return { title: "All chores", due: "all" };
   }
 
   static getConfigForm() {
@@ -173,6 +185,7 @@ class ChoreTrackerCard extends HTMLElement {
         })[field.name],
       computeHelper: (field) =>
         ({
+          entity: "Leave empty to find it automatically.",
           person: "Leave empty for everyone.",
           area: "Leave empty for all areas.",
           show_filters: "Lets you change this card's filters on the dashboard. Remembered on each device.",
@@ -183,7 +196,7 @@ class ChoreTrackerCard extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = {
-      entity: "sensor.chores_due",
+      entity: "",
       title: "Chores",
       due: "all",
       person: "",
@@ -206,7 +219,7 @@ class ChoreTrackerCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     latestHass = hass;
-    const state = hass.states[this._config?.entity];
+    const state = this._config ? hass.states[this._entityId()] : undefined;
     if (state !== this._lastState) {
       this._lastState = state;
       // While the Add chore form is open, leave it alone so typing isn't lost.
@@ -219,8 +232,13 @@ class ChoreTrackerCard extends HTMLElement {
     return 2 + Math.min(this._visible?.length ?? 3, 8);
   }
 
+  /**
+   * Size in a sections dashboard. By default ("auto" rows) the card grows
+   * with its chores. Given a fixed size in the card's Layout settings, it
+   * keeps to that size and its chores scroll inside it.
+   */
   getGridOptions() {
-    return { columns: 12, min_columns: 6, rows: "auto" };
+    return { columns: 12, min_columns: 6, rows: "auto", min_rows: 2 };
   }
 
   _loadLocal() {
@@ -258,15 +276,18 @@ class ChoreTrackerCard extends HTMLElement {
   _render() {
     if (!this._config) return;
     const config = this._config;
-    const state = this._hass?.states?.[config.entity];
+    const entity = this._entityId();
+    const state = this._hass?.states?.[entity];
     if (!state) {
       this.shadowRoot.innerHTML = `<ha-card><div class="empty">${escapeHtml(
-        `${config.entity} isn't available. Check that Family Chore Tracker is set up.`,
+        `${config.entity || "The chores sensor"} isn't available. Check that Family Chore Tracker is set up.`,
       )}</div></ha-card>${STYLE}`;
       return;
     }
     const chores = state.attributes.chores || [];
     const filters = this._filters();
+    // Keep the scroll position when a card with a fixed size redraws.
+    const scrollTop = this.shadowRoot.querySelector(".body")?.scrollTop || 0;
     const filterBar = config.show_filters ? this._filterBar(state, chores, filters) : "";
     const addButton =
       config.show_add && !this._draft
@@ -280,9 +301,11 @@ class ChoreTrackerCard extends HTMLElement {
           <div class="badge-slot"></div>
           ${addButton}
         </div>
-        <div class="form-slot"></div>
         ${filterBar}
-        <div class="list"></div>
+        <div class="body">
+          <div class="form-slot"></div>
+          <div class="list"></div>
+        </div>
       </ha-card>${STYLE}`;
 
     this.shadowRoot.querySelectorAll(".filters select").forEach((select) =>
@@ -296,11 +319,13 @@ class ChoreTrackerCard extends HTMLElement {
     this.shadowRoot.querySelector("button.add")?.addEventListener("click", () => this._openForm());
     this._renderForm();
     this._renderList();
+    const body = this.shadowRoot.querySelector(".body");
+    if (body && scrollTop) body.scrollTop = scrollTop;
   }
 
   /** Redraw the chores and the due count, leaving the rest of the card as it is. */
   _renderList() {
-    const state = this._hass?.states?.[this._config.entity];
+    const state = this._hass?.states?.[this._entityId()];
     const list = this.shadowRoot.querySelector(".list");
     if (!state || !list) return;
     const chores = state.attributes.chores || [];
@@ -321,7 +346,7 @@ class ChoreTrackerCard extends HTMLElement {
   // ----- Add chore form -------------------------------------------------
 
   _people() {
-    const attrs = this._hass?.states?.[this._config.entity]?.attributes || {};
+    const attrs = this._hass?.states?.[this._entityId()]?.attributes || {};
     const members = attrs.members || [];
     const needHelper = attrs.need_helper || [];
     return { members, needHelper, grownUps: members.filter((m) => !needHelper.includes(m)) };
@@ -330,7 +355,7 @@ class ChoreTrackerCard extends HTMLElement {
   /** Open the form, starting from this card's own filters. */
   _openForm() {
     const { members, needHelper, grownUps } = this._people();
-    const chores = this._hass?.states?.[this._config.entity]?.attributes?.chores || [];
+    const chores = this._hass?.states?.[this._entityId()]?.attributes?.chores || [];
     const filters = this._filters();
     const me = this._hass?.user?.name;
     const areaName = this._areaLabel(filters.area, chores);
@@ -379,7 +404,7 @@ class ChoreTrackerCard extends HTMLElement {
       return;
     }
     const { members, needHelper, grownUps } = this._people();
-    const areas = this._hass?.states?.[this._config.entity]?.attributes?.areas || [];
+    const areas = this._hass?.states?.[this._entityId()]?.attributes?.areas || [];
     const option = (value, label, selected) =>
       `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}>${escapeHtml(label)}</option>`;
     const chosen = this._chosenPeople();
@@ -663,7 +688,11 @@ class ChoreTrackerCard extends HTMLElement {
 
 const STYLE = `
 <style>
-  ha-card { padding: 12px 0 8px; }
+  :host { display: block; height: 100%; }
+  ha-card { padding: 12px 0 8px; height: 100%; box-sizing: border-box; display: flex;
+    flex-direction: column; overflow: hidden; }
+  .header, .filters { flex: none; }
+  .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .header { display: flex; align-items: center; gap: 8px; padding: 0 16px 8px; }
   .title { font-size: 1.2em; font-weight: 500; flex: 1; color: var(--primary-text-color); }
   .badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; box-sizing: border-box;

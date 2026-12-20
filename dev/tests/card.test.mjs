@@ -47,11 +47,11 @@ assert.equal(j(window.customCards.map((c) => c.type)), j([
   "family-chore-tracker-person-card", "family-chore-tracker-card"]));
 assert.ok(window.customCards.every((c) => c.preview && c.name.startsWith("Chores: ") && c.description));
 const stub = (type) => j(window.customElements.get(type).getStubConfig(hass));
-assert.equal(stub("family-chore-tracker-card"), j({ entity: "sensor.chores_due", title: "All chores", due: "all" }));
-assert.equal(stub("family-chore-tracker-my-chores-card"), j({ entity: "sensor.chores_due", title: "My chores today", due: "today", person: "me" }));
-assert.equal(stub("family-chore-tracker-due-soon-card"), j({ entity: "sensor.chores_due", title: "Due this week", due: "week" }));
-assert.equal(stub("family-chore-tracker-area-card"), j({ entity: "sensor.chores_due", title: "Kitchen chores", due: "week", area: "kitchen", show_filters: false }));
-assert.equal(stub("family-chore-tracker-person-card"), j({ entity: "sensor.chores_due", title: "Sam's chores", due: "week", person: "Sam", include_anyone: false, show_filters: false }));
+assert.equal(stub("family-chore-tracker-card"), j({ title: "All chores", due: "all" }));
+assert.equal(stub("family-chore-tracker-my-chores-card"), j({ title: "My chores today", due: "today", person: "me" }));
+assert.equal(stub("family-chore-tracker-due-soon-card"), j({ title: "Due this week", due: "week" }));
+assert.equal(stub("family-chore-tracker-area-card"), j({ title: "Kitchen chores", due: "week", area: "kitchen", show_filters: false }));
+assert.equal(stub("family-chore-tracker-person-card"), j({ title: "Sam's chores", due: "week", person: "Sam", include_anyone: false, show_filters: false }));
 // Each picker entry renders with its stub config (as the Add card preview does).
 for (const c of window.customCards) {
   const el = window.document.createElement(c.type);
@@ -102,10 +102,25 @@ assert.deepEqual(rowNames(), ["Feed dog", "Recycling"]);
 root.querySelector('button.check[data-id="2"]').dispatchEvent(new window.Event("click"));
 await new Promise((r) => setTimeout(r, 0));
 assert.equal(JSON.stringify(calls), JSON.stringify([["family_chore_tracker", "complete_chore", { chore: "2" }]]));
-// Missing entity.
+// An entity that doesn't exist falls back to the chores sensor that does.
 const card4 = window.document.createElement("family-chore-tracker-card");
 card4.setConfig({ entity: "sensor.nope" }); card4.hass = hass;
-assert.match(card4.shadowRoot.textContent, /isn't available/);
+assert.ok(card4.shadowRoot.querySelectorAll(".row").length > 0);
+// A renamed sensor is found by its marker attribute.
+const renamed = { ...hass, states: { "sensor.something_else": { ...state, entity_id: "sensor.something_else", attributes: { ...state.attributes, integration: "family_chore_tracker" } } } };
+const card5 = window.document.createElement("family-chore-tracker-card");
+card5.setConfig({}); card5.hass = renamed;
+assert.equal(card5.shadowRoot.querySelectorAll(".row").length, chores.length);
+// No chores sensor at all.
+const card6 = window.document.createElement("family-chore-tracker-card");
+card6.setConfig({}); card6.hass = { ...hass, states: {} };
+assert.match(card6.shadowRoot.textContent, /isn't available/);
+// Layout: grows by default, and the list scrolls inside a fixed size.
+assert.equal(card5.getGridOptions().rows, "auto");
+assert.ok(card5.getGridOptions().min_rows >= 1);
+assert.ok(card5.shadowRoot.querySelector("ha-card > .body > .list"), "list inside the scrolling body");
+assert.match(card5.shadowRoot.querySelector("style").textContent, /\.body \{[^}]*overflow-y: auto/);
+assert.match(card5.shadowRoot.querySelector("style").textContent, /ha-card \{[^}]*height: 100%/);
 
 // ----- Add chore form -----
 calls.length = 0;

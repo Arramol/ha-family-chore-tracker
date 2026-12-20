@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ChoreTrackerConfigEntry
+from .const import DOMAIN
 from .entity import ChoreListEntity
 from .manager import ChoreList
 
@@ -60,6 +61,8 @@ class ChoresDueSensor(ChoreListEntity, SensorEntity):
                 by_person[name] = by_person.get(name, 0) + 1
         self._attr_native_value = len(due)
         self._attr_extra_state_attributes: dict[str, Any] = {
+            # Lets the dashboard cards find this sensor whatever its entity id.
+            "integration": DOMAIN,
             "list_entity_id": chore_list.todo_entity_id(),
             "overdue": sum(c["status"] == "overdue" for c in chores),
             "due_by_person": by_person,

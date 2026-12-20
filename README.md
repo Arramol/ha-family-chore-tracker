@@ -65,7 +65,7 @@ Every way of adding a chore covers the area, how often it repeats (or one time),
 
 ## Dashboard cards
 
-The integration comes with its own dashboard cards: lists of chores you can check off, where **each card has its own filters** for due date, person and area. The cards load on every dashboard by themselves, so you don't need to add a dashboard resource.
+The integration comes with its own dashboard cards: lists of chores you can check off, where **each card has its own filters** for due date, person and area. The integration adds the cards to your dashboards' resources by itself (and keeps that resource up to date after each update), so you don't need to add one. If your dashboard resources are written in YAML (`resource_mode: yaml`), it leaves them alone and loads the cards on every page instead.
 
 Edit a dashboard, choose **Add card**, and search for **Chores**. Five ready-made cards show up, each with a live preview:
 
@@ -92,7 +92,10 @@ show_filters: true      # dropdowns that change only this card, remembered on ea
 show_area: true
 show_person: true
 show_add: true          # the Add chore button
+entity: sensor.chores_due   # optional; the card finds the Family Chore Tracker sensor by itself
 ```
+
+**Size in a sections dashboard.** By default the card's height is set to **auto** in its **Layout** settings, and it grows to fit its chores. If you give it a fixed height instead, it keeps to that size: the title and filter dropdowns stay at the top, and the chores and the Add chore form scroll inside the card.
 
 With `show_filters: true`, the card shows Due, Person and Area dropdowns. Changing them changes only that card, and each device remembers its own choice. **Reset** puts the card back to its settings.
 
@@ -100,7 +103,7 @@ With `show_filters: true`, the card shows Due, Person and Area dropdowns. Changi
 
 If a chore is checked off by mistake, fix it under **Configure > Edit a chore** (change **Whose turn it is now** and **Next due**). Changing **Next due** or how often a chore repeats starts its schedule over from the new due date.
 
-If the card doesn't show after an update, refresh the page or close and reopen the phone app. If it never loads, add it as a resource by hand: turn on **Advanced mode** in your user profile, then **Settings > Dashboards**, three dots menu > **Resources** > **Add resource**, URL `/family_chore_tracker/family-chore-tracker-card.js`, type **JavaScript module**.
+If the card doesn't show after an update, refresh the page or close and reopen the phone app. If you added the card as a resource by hand before version 1.2.1, you can leave it: the integration takes it over and keeps its version up to date, so it isn't loaded twice.
 
 ### Filtering with built-in cards only
 

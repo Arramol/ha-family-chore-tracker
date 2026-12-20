@@ -286,16 +286,65 @@ async def test_example_templates(hass: HomeAssistant, entry):
     assert msg == "Feed dog (Kitchen): Sam's turn, Taylor helping, due today."
 
 
-async def test_card_loaded_on_dashboards(hass: HomeAssistant, entry):
+CARD = "/family_chore_tracker/family-chore-tracker-card.js"
+URL = f"{CARD}?v=1.2.1"
+
+
+def _card_resources(hass):
+    from homeassistant.components.lovelace.const import LOVELACE_DATA
+
+    items = hass.data[LOVELACE_DATA].resources.async_items()
+    return [i for i in items if i["url"].split("?")[0] == CARD]
+
+
+async def test_card_added_as_dashboard_resource(hass: HomeAssistant, entry):
     from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
+    from homeassistant.components.lovelace.const import LOVELACE_DATA
 
     from custom_components.family_chore_tracker import CARD_FILE
 
-    url = "/family_chore_tracker/family-chore-tracker-card.js?v=1.2.0"
     assert CARD_FILE.exists()
-    assert url in hass.data[DATA_EXTRA_MODULE_URL].urls
+    assert [(i["type"], i["url"]) for i in _card_resources(hass)] == [("module", URL)]
+    assert URL not in hass.data[DATA_EXTRA_MODULE_URL].urls
+    # The sensor carries a marker, so the cards can find it whatever its id.
+    assert hass.states.get("sensor.chores_due").attributes["integration"] == DOMAIN
+
+    # A resource added by hand for an older version, plus a copy: after a
+    # reload there is one resource, for this version.
+    resources = hass.data[LOVELACE_DATA].resources
+    first = _card_resources(hass)[0]
+    await resources.async_update_item(first["id"], {"url": f"{CARD}?v=1.2.0"})
+    await resources.async_create_item({"res_type": "module", "url": f"{CARD}?v=1.2.0"})
+    other = await resources.async_create_item({"res_type": "module", "url": "/local/other.js"})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert [i["url"] for i in _card_resources(hass)] == [URL]
+    assert resources.async_items()[0]["id"] == first["id"]
+
+    # Removing the integration removes its resource and nothing else.
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _card_resources(hass) == []
+    assert other in resources.async_items()
+
+
+async def test_card_in_yaml_resource_mode(hass: HomeAssistant, entry):
+    from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
+    from homeassistant.components.lovelace.const import LOVELACE_DATA
+
+    # Dashboards with YAML resources are left alone; the card loads as an
+    # extra page script instead.
     await hass.config_entries.async_unload(entry.entry_id)
-    assert url not in hass.data[DATA_EXTRA_MODULE_URL].urls
+    data = hass.data[LOVELACE_DATA]
+    for item in _card_resources(hass):
+        await data.resources.async_delete_item(item["id"])
+    data.resource_mode = "yaml"
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _card_resources(hass) == []
+    assert URL in hass.data[DATA_EXTRA_MODULE_URL].urls
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert URL not in hass.data[DATA_EXTRA_MODULE_URL].urls
 
 
 async def test_sensor_members_and_areas(hass: HomeAssistant, entry):

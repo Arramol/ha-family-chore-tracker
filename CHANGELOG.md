@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+- The cards now keep to the size set in a sections dashboard's **Layout** settings: with a fixed height, the chores and the Add chore form scroll inside the card. With the default **auto** height the card still grows to fit.
+- The integration adds the cards to the dashboards' resources by itself, so they show up in **Add card** on every device. A resource added by hand is taken over and kept up to date instead of being loaded twice. Dashboards with YAML resources are left alone.
+- The cards find the Family Chore Tracker sensor by themselves, even if its entity id was changed. `entity` is now optional.
+
 ## 1.2.0
 
 - One-time chores: pick **One time** instead of a repeat (in Configure, the card's Add chore form, or `unit: once` in the `add_chore` action). A one-time chore stays on the list until it's done, keeps its due date (it doesn't move on when the date passes), and leaves the list when it's checked off. The `family_chore_tracker_chore_completed` event still says who did it.

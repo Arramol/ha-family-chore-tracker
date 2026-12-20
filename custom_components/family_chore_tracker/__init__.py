@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from homeassistant.components.frontend import add_extra_js_url, remove_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -22,6 +21,11 @@ from .const import (
     DOMAIN,
     STORAGE_KEY,
     STORAGE_VERSION,
+)
+from .card_loader import (
+    async_register_card,
+    async_remove_card_resource,
+    unregister_page_script,
 )
 from .manager import ChoreList
 from .services import async_setup_services
@@ -55,8 +59,9 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ChoreTrackerConfigEntry
 ) -> bool:
     """Set up the chore list."""
-    # Load the dashboard cards on every page, so no dashboard resource is needed.
-    add_extra_js_url(hass, hass.data[DATA_CARD_SCRIPT])
+    # Load the dashboard cards: as a dashboard resource where the dashboards
+    # keep their resources in storage, else as an extra script on every page.
+    await async_register_card(hass, hass.data[DATA_CARD_SCRIPT])
     chore_list = ChoreList(hass, entry)
     await chore_list.async_load()
     entry.runtime_data = chore_list
@@ -120,10 +125,11 @@ async def async_unload_entry(
     """Unload the chore list."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
-        remove_extra_js_url(hass, hass.data[DATA_CARD_SCRIPT])
+        unregister_page_script(hass, hass.data[DATA_CARD_SCRIPT])
     return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Delete the stored chores when the list is deleted."""
     await Store(hass, STORAGE_VERSION, STORAGE_KEY).async_remove()
+    await async_remove_card_resource(hass, CARD_URL)
