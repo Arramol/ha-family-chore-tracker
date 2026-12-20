@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.6
+
+- Fixed: in the **Add card** menu, only "Chores: all chores" seemed to have a preview. Its preview listed every chore and was very tall, and the menu centres each preview in that height, so the other chore cards' previews sat far down, out of sight. Previews now show only the first few chores.
+
+## 1.2.5
+
+- Fixed: in a card's settings, the switches for options that are on by default (filter dropdowns, chores anyone can do, area, whose turn, Add chore button) showed as off until switched off and on again. The settings now show each option as the card uses it, and leave untouched defaults out of the card's saved settings.
+- The settings also show a Due of a number of days set in YAML, and an area given by name.
+
 ## 1.2.4
 
 - Fixed: a card given a fixed height in a sections dashboard could still grow past it. The card now measures the space it's given, sizes its chore list to fit under the title and filters, and cuts off anything past the edge, whatever the theme does to the card's frame.

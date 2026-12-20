@@ -146,6 +146,47 @@ assert.equal(fitted._cell, null);
 // The version shows in the card's settings form.
 const helper = window.customElements.get("family-chore-tracker-card").getConfigForm().computeHelper({ name: "title" });
 assert.match(helper, /Card version \d+\.\d+\.\d+/);
+// The settings editor shows the card's defaults: switches that are on by
+// default show as on, and untouched defaults stay out of the saved settings.
+const editor = window.customElements.get("family-chore-tracker-card").getConfigElement();
+assert.equal(editor.tagName.toLowerCase(), "family-chore-tracker-card-editor");
+const saved = [];
+editor.addEventListener("config-changed", (ev) => saved.push(ev.detail.config));
+editor.hass = { ...hass, areas: { kitchen: { area_id: "kitchen", name: "Kitchen" } } };
+editor.setConfig({ type: "custom:family-chore-tracker-card", title: "All chores", due: "10", area: "Kitchen", person: "Sam", grid_options: { rows: 5 } });
+const haForm = editor.querySelector("ha-form");
+for (const key of ["show_filters", "show_area", "show_person", "show_add", "include_anyone"]) {
+  assert.equal(haForm.data[key], true, `${key} shows as on`);
+}
+assert.equal(haForm.data.title, "All chores");
+assert.equal(haForm.data.area, "kitchen", "area name shown as the picker's area");
+assert.equal(haForm.schema.find((f) => f.name === "due").selector.select.options[0].value, "10");
+// Turn one switch off and clear the person.
+const { person: _cleared, ...formValue } = { ...haForm.data, show_area: false };
+haForm.dispatchEvent(new window.CustomEvent("value-changed", { detail: { value: formValue } }));
+assert.equal(j(saved.at(-1)), j({ type: "custom:family-chore-tracker-card", title: "All chores", due: "10", area: "Kitchen", grid_options: { rows: 5 }, show_area: false }));
+
+// Add card menu previews: every entry shows its card, with a short list, so
+// a card listing every chore doesn't push the others out of sight.
+for (const entry of window.customCards.filter((c) => c.type.startsWith("family-chore-tracker"))) {
+  const el = window.document.createElement(entry.type);
+  el.setConfig({ type: `custom:${entry.type}`, ...window.customElements.get(entry.type).getStubConfig(hass) });
+  el.hass = hass;
+  const pickerCard = window.document.createElement("div");
+  pickerCard.className = "card";
+  const preview = window.document.createElement("div");
+  preview.className = "preview";
+  pickerCard.appendChild(preview);
+  preview.appendChild(el);
+  window.document.body.appendChild(pickerCard);
+  assert.ok(el.shadowRoot.querySelector(".title").textContent, `${entry.type} has a title`);
+  assert.ok(el.shadowRoot.querySelectorAll(".row").length > 0 || el.shadowRoot.querySelector(".empty"), `${entry.type} shows chores or says none match`);
+  assert.equal(el.shadowRoot.querySelector(".body").style.maxHeight, "260px", `${entry.type} preview is short`);
+  pickerCard.remove();
+}
+// On a dashboard, the list isn't cut short.
+assert.equal(card5.shadowRoot.querySelector(".body").style.maxHeight, "");
+
 // A newer copy of the file takes over cards an older copy already defined.
 const newer = src.replace(/const CARD_VERSION = "[^"]+";/, 'const CARD_VERSION = "9.9.9";');
 window.eval(`(function () {${newer}\n})()`);

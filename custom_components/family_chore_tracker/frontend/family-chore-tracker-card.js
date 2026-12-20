@@ -24,12 +24,13 @@
  *   show_add: true           # an Add chore button that opens a form in the card
  */
 
-const CARD_VERSION = "1.2.4";
+const CARD_VERSION = "1.2.6";
 
 // The newest Home Assistant connection any card has seen; the settings form
 // uses it to offer the list's members.
 let latestHass = null;
 
+const PREVIEW_LIST_HEIGHT = 260;
 const DUE_LIMITS = { all: null, overdue: -1, today: 0, week: 7, month: 30 };
 const DUE_LABELS = {
   all: "Any time",
@@ -99,6 +100,20 @@ function dueText(chore) {
   return date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 
+/**
+ * What a card does when an option isn't in its settings. The editor shows
+ * these, so a switch that is on in practice also shows as on.
+ */
+const DEFAULTS = {
+  title: "Chores",
+  due: "all",
+  include_anyone: true,
+  show_filters: true,
+  show_area: true,
+  show_person: true,
+  show_add: true,
+};
+
 class ChoreTrackerCard extends HTMLElement {
   static cardVersion = CARD_VERSION;
 
@@ -132,6 +147,11 @@ class ChoreTrackerCard extends HTMLElement {
   static getStubConfig(hass) {
     if (hass) latestHass = hass;
     return { title: "All chores", due: "all" };
+  }
+
+  /** The settings editor: a form that shows the card's defaults. */
+  static getConfigElement() {
+    return document.createElement("family-chore-tracker-card-editor");
   }
 
   static getConfigForm() {
@@ -200,15 +220,9 @@ class ChoreTrackerCard extends HTMLElement {
     if (!config) throw new Error("Invalid configuration");
     this._config = {
       entity: "",
-      title: "Chores",
-      due: "all",
       person: "",
       area: "",
-      include_anyone: true,
-      show_filters: true,
-      show_area: true,
-      show_person: true,
-      show_add: true,
+      ...DEFAULTS,
       ...config,
     };
     this._storageKey =
@@ -244,9 +258,16 @@ class ChoreTrackerCard extends HTMLElement {
     return null;
   }
 
+  /** True inside the Add card menu's preview of this card. */
+  _inPicker() {
+    const parent = this.parentElement;
+    return !!parent?.classList.contains("preview") && !!parent.parentElement?.classList.contains("card");
+  }
+
   _fitToCell() {
     const cell = this.isConnected ? this._findCell() : null;
     if (cell !== this._cell) this._watchCell(cell);
+    this._preview = this.isConnected && this._inPicker();
     const height = cell?.classList.contains("fit-rows") ? cell.clientHeight : 0;
     this._cellHeight = height;
     const wanted = height ? `${height}px` : "";
@@ -266,13 +287,20 @@ class ChoreTrackerCard extends HTMLElement {
     const body = this.shadowRoot?.querySelector(".body");
     if (!body) return;
     let wanted = "";
-    if (this._cellHeight) {
+    if (this._preview) {
+      // The Add card menu sets its previews side by side, each in the middle
+      // of the tallest one's height. A card listing every chore would push the
+      // others out of sight, so a preview shows only the first few chores.
+      wanted = `${PREVIEW_LIST_HEIGHT}px`;
+    } else if (this._cellHeight) {
       const top = body.getBoundingClientRect().top - this.getBoundingClientRect().top;
       const card = this.shadowRoot.querySelector("ha-card");
       const bottom = card ? parseFloat(getComputedStyle(card).paddingBottom) || 0 : 0;
       wanted = `${Math.max(48, Math.floor(this._cellHeight - top - bottom))}px`;
     }
     if (body.style.maxHeight !== wanted) body.style.maxHeight = wanted;
+    const overflow = this._preview ? "hidden" : "";
+    if (body.style.overflowY !== overflow) body.style.overflowY = overflow;
   }
 
   _watchCell(cell) {
@@ -877,6 +905,81 @@ class ChoreTrackerPersonCard extends ChoreTrackerCard {
   }
 }
 
+/**
+ * The card's settings form. Home Assistant's built-in form shows an option
+ * that isn't in the settings as empty, so a switch for an option that is on
+ * by default showed as off. This editor fills in the defaults before showing
+ * the form, and leaves an untouched default out of the saved settings.
+ */
+class ChoreTrackerCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = { ...config };
+    this._render();
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (hass) latestHass = hass;
+    if (this._form && first && this._config) this._render();
+    else if (this._form) this._form.hass = hass;
+  }
+
+  _render() {
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.addEventListener("value-changed", (ev) => this._changed(ev));
+      this.appendChild(this._form);
+    }
+    const { schema, computeLabel, computeHelper } = ChoreTrackerCard.getConfigForm();
+    const data = { ...DEFAULTS, ...this._config };
+    // A number of days ahead, set in YAML, isn't one of the Due choices: add it.
+    const due = String(data.due);
+    const shownSchema = schema.map((item) =>
+      item.name === "due" && !(due in DUE_LABELS)
+        ? {
+            ...item,
+            selector: {
+              select: {
+                ...item.selector.select,
+                options: [{ value: due, label: `Within ${due} days` }, ...item.selector.select.options],
+              },
+            },
+          }
+        : item,
+    );
+    // The area picker works with area ids; the card also takes an area's name.
+    const areas = Object.values(this._hass?.areas || {});
+    if (data.area && !areas.some((a) => a.area_id === data.area)) {
+      const match = areas.find((a) => a.name?.toLowerCase() === String(data.area).toLowerCase());
+      if (match) data.area = match.area_id;
+    }
+    this._shown = data;
+    Object.assign(this._form, { hass: this._hass, schema: shownSchema, computeLabel, computeHelper, data });
+  }
+
+  _changed(ev) {
+    ev.stopPropagation();
+    const value = ev.detail?.value || {};
+    const config = { ...this._config };
+    for (const [key, item] of Object.entries(value)) {
+      // A cleared option goes back to its default. Options the form doesn't
+      // show (layout, visibility) aren't in `value`, so they stay as they are.
+      if (item === undefined || item === null) delete config[key];
+      else if (!(key in this._config) && item === DEFAULTS[key]) continue;
+      else if (key in this._config && item === this._shown?.[key]) continue;
+      else config[key] = item;
+    }
+    // An option cleared in the form can also be left out of `value`.
+    const fields = (schema) => schema.flatMap((item) => (item.schema ? fields(item.schema) : [item.name]));
+    for (const key of fields(ChoreTrackerCard.getConfigForm().schema)) {
+      if (!(key in value)) delete config[key];
+    }
+    this._config = config;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+  }
+}
+
 const CARDS = [
   [
     "family-chore-tracker-my-chores-card",
@@ -927,6 +1030,11 @@ function takeOver(oldClass, newClass) {
     }
   }
 }
+
+const editorType = "family-chore-tracker-card-editor";
+const existingEditor = customElements.get(editorType);
+if (!existingEditor) customElements.define(editorType, ChoreTrackerCardEditor);
+else if (existingEditor !== ChoreTrackerCardEditor) takeOver(existingEditor, ChoreTrackerCardEditor);
 
 window.customCards = window.customCards || [];
 for (const [type, cardClass, name, description] of CARDS) {

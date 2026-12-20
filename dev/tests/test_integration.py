@@ -287,7 +287,7 @@ async def test_example_templates(hass: HomeAssistant, entry):
 
 
 CARD = "/family_chore_tracker/family-chore-tracker-card.js"
-URL = f"{CARD}?v=1.2.4"
+URL = f"{CARD}?v=1.2.6"
 
 
 def _card_resources(hass):
