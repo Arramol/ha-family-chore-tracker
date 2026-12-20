@@ -31,6 +31,7 @@ from .const import (
     OWNER_MODES,
     SERVICE_ADD_CHORE,
     SERVICE_COMPLETE_CHORE,
+    SERVICE_REMOVE_CHORE,
     SERVICE_UPDATE_CHORE,
     SCHEDULES,
     UNIT_WEEKS,
@@ -66,6 +67,8 @@ ADD_SCHEMA = vol.Schema(
         vol.Optional(ATTR_SCHEDULE, default=DEFAULT_SCHEDULE): vol.In(SCHEDULES),
     }
 )
+
+REMOVE_SCHEMA = vol.Schema({vol.Required(ATTR_CHORE): cv.string})
 
 # Only the fields given change. An empty area or helper clears it.
 UPDATE_SCHEMA = vol.Schema(
@@ -187,6 +190,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
         DOMAIN, SERVICE_COMPLETE_CHORE, complete_chore, schema=COMPLETE_SCHEMA
     )
     hass.services.async_register(DOMAIN, SERVICE_ADD_CHORE, add_chore, schema=ADD_SCHEMA)
+    async def remove_chore(call: ServiceCall) -> None:
+        chore_list = _chore_list(hass)
+        chore = chore_list.find(call.data[ATTR_CHORE])
+        if chore is None:
+            raise _error("chore_not_found", chore=call.data[ATTR_CHORE])
+        await chore_list.async_remove_chores([chore.id])
+
     hass.services.async_register(
         DOMAIN, SERVICE_UPDATE_CHORE, update_chore, schema=UPDATE_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_REMOVE_CHORE, remove_chore, schema=REMOVE_SCHEMA
     )

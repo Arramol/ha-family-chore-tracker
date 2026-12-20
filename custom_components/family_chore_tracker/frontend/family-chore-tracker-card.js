@@ -24,7 +24,7 @@
  *   show_add: true           # an Add chore button that opens a form in the card
  */
 
-const CARD_VERSION = "1.3.0";
+const CARD_VERSION = "1.3.1";
 
 // The newest Home Assistant connection any card has seen; the settings form
 // uses it to offer the list's members.
@@ -525,6 +525,7 @@ class ChoreTrackerCard extends HTMLElement {
       next_due: chore.due,
       notes: chore.notes || "",
       done_on: todayString(),
+      confirm_delete: false,
       error: "",
       saving: false,
     };
@@ -656,7 +657,19 @@ class ChoreTrackerCard extends HTMLElement {
             : ""
         }
         ${draft.error ? `<div class="error wide" role="alert">${escapeHtml(draft.error)}</div>` : ""}
+        ${
+          editing && draft.confirm_delete
+            ? `<div class="confirm-delete wide" role="alert">
+          <span>Delete ${escapeHtml(draft.original)}? This can't be undone.</span>
+          <div class="confirm-buttons">
+            <button type="button" class="keep"${disabled}>Keep it</button>
+            <button type="button" class="delete-yes"${disabled}>${draft.deleting ? "Deleting…" : "Delete chore"}</button>
+          </div>
+        </div>`
+            : ""
+        }
         <div class="actions wide">
+          ${editing && !draft.confirm_delete ? `<button type="button" class="delete"${disabled}>Delete</button>` : ""}
           <button type="button" class="cancel"${disabled}>Cancel</button>
           <button type="submit" class="save"${disabled}>${
             draft.saving ? (editing ? "Saving…" : "Adding…") : editing ? "Save changes" : "Add chore"
@@ -689,6 +702,16 @@ class ChoreTrackerCard extends HTMLElement {
       }),
     );
     form.querySelector(".mark-done")?.addEventListener("click", () => this._markDone());
+    form.querySelector(".delete")?.addEventListener("click", () => {
+      this._draft.confirm_delete = true;
+      this._draft.error = "";
+      this._renderForm();
+    });
+    form.querySelector(".keep")?.addEventListener("click", () => {
+      this._draft.confirm_delete = false;
+      this._renderForm();
+    });
+    form.querySelector(".delete-yes")?.addEventListener("click", () => this._deleteChore());
     form.querySelector(".cancel").addEventListener("click", () => {
       this._draft = null;
       this._render();
@@ -801,6 +824,27 @@ class ChoreTrackerCard extends HTMLElement {
     } catch (err) {
       draft.saving = false;
       draft.error = `Couldn't mark it done: ${err?.message || err}`;
+      this._renderForm();
+    }
+  }
+
+  /** Delete the chore being edited, once the form's question was answered. */
+  async _deleteChore() {
+    const draft = this._draft;
+    if (!draft || draft.mode !== "edit" || !draft.confirm_delete) return;
+    draft.saving = true;
+    draft.deleting = true;
+    draft.error = "";
+    this._renderForm();
+    try {
+      await this._hass.callService("family_chore_tracker", "remove_chore", { chore: draft.id });
+      this._draft = null;
+      this._render();
+    } catch (err) {
+      draft.saving = false;
+      draft.deleting = false;
+      draft.confirm_delete = false;
+      draft.error = `Couldn't delete the chore: ${err?.message || err}`;
       this._renderForm();
     }
   }
@@ -965,6 +1009,14 @@ const STYLE = `
   .add-form .actions button { border: none; border-radius: 18px; padding: 8px 16px; font: inherit;
     cursor: pointer; }
   .add-form .cancel { background: none; color: var(--primary-color); }
+  .add-form .actions .delete { background: none; color: var(--error-color, #db4437); margin-right: auto; }
+  .add-form .confirm-delete { flex-direction: column; gap: 8px; padding: 8px; border-radius: 6px;
+    border: 1px solid var(--error-color, #db4437); color: var(--primary-text-color); }
+  .add-form .confirm-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+  .add-form .confirm-buttons button { border: none; border-radius: 18px; padding: 8px 16px; font: inherit;
+    cursor: pointer; }
+  .add-form .keep { background: none; color: var(--primary-color); }
+  .add-form .delete-yes { background: var(--error-color, #db4437); color: #fff; }
   .add-form .save { background: var(--primary-color); color: var(--text-primary-color, #fff); }
   .add-form button[disabled] { opacity: 0.6; cursor: default; }
 </style>`;

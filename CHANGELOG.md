@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- The card's edit form (tap a chore's name) has a **Delete** button. It asks before deleting, since a deleted chore can't be brought back.
+- New action `family_chore_tracker.remove_chore` deletes a chore by name or id.
+
 ## 1.3.0
 
 - Each repeating chore now has a **Next due date counts from** setting: **the day it was done** (new default) or **the day it was due** (how 1.1 to 1.2 worked). It's in the card's forms, in **Configure**, and in the actions as `schedule: done` or `schedule: due`.

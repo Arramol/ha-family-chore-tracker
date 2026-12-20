@@ -102,7 +102,7 @@ With `show_filters: true`, the card shows Due, Person and Area dropdowns. Changi
 
 **Add chore** opens a form in the card with every chore setting. It starts from the card's own filters: on a Kitchen card the area is Kitchen, and on a card for one person the chore is theirs. If that person needs a helper, the signed-in user is picked as the helper when they can help.
 
-**Edit a chore** by tapping its name on a card. The same form opens with all of the chore's settings, so you can rename it, move its next due date, or change anything else. Its **Mark done** button, with a **Done on** day, records a chore done on an earlier day; its next due date then counts from that day (or from its due date, if the chore is set that way). The same changes can be made under **Configure > Edit a chore**.
+**Edit a chore** by tapping its name on a card. The same form opens with all of the chore's settings, so you can rename it, move its next due date, or change anything else. Its **Mark done** button, with a **Done on** day, records a chore done on an earlier day; its next due date then counts from that day (or from its due date, if the chore is set that way). The same changes can be made under **Configure > Edit a chore**. **Delete** removes the chore for good, after asking first.
 
 If a chore is checked off by mistake, fix it in the card's edit form or under **Configure > Edit a chore** (change **Whose turn it is now** and **Next due**). Changing **Next due** or how often a chore repeats starts its schedule over from the new due date.
 
@@ -164,6 +164,12 @@ data:
   name: Tidy bedroom      # any of the add_chore fields, plus turn; only those given change
   next_due: "2026-12-23"
   area: ""                # an empty area or helper clears it
+```
+
+```yaml
+action: family_chore_tracker.remove_chore
+data:
+  chore: Tidy bedroom     # name or id; deletes the chore for good
 ```
 
 For a one-time chore, set `unit: once` and leave out `frequency`. Without `next_due` it's due today.

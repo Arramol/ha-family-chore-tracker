@@ -137,3 +137,11 @@ update_chore:
       selector:
         text:
           multiline: true
+
+remove_chore:
+  fields:
+    chore:
+      required: true
+      example: "Vacuum"
+      selector:
+        text:

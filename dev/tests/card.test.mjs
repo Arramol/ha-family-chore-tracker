@@ -336,6 +336,27 @@ er.querySelector(".add-form .mark-done").dispatchEvent(new window.Event("click")
 await new Promise((r) => setTimeout(r, 0));
 assert.equal(calls.length, 0);
 assert.match(er.querySelector(".add-form .error").textContent, /already come/);
+// Delete asks first; Keep it backs out, Delete chore removes it.
+er.querySelector(".add-form .cancel").dispatchEvent(new window.Event("click"));
+calls.length = 0;
+er.querySelector('button.edit[data-edit="2"]').dispatchEvent(new window.Event("click"));
+assert.equal(er.querySelector(".add-form .delete-yes"), null);
+er.querySelector(".add-form .delete").dispatchEvent(new window.Event("click"));
+assert.match(er.querySelector(".add-form .confirm-delete").textContent, /Delete Feed dog\? This can't be undone/);
+assert.equal(calls.length, 0, "nothing deleted before the second tap");
+er.querySelector(".add-form .keep").dispatchEvent(new window.Event("click"));
+assert.equal(er.querySelector(".add-form .confirm-delete"), null);
+assert.ok(er.querySelector(".add-form .delete"));
+er.querySelector(".add-form .delete").dispatchEvent(new window.Event("click"));
+er.querySelector(".add-form .delete-yes").dispatchEvent(new window.Event("click"));
+await new Promise((r) => setTimeout(r, 0));
+assert.equal(j(calls), j([["family_chore_tracker", "remove_chore", { chore: "2" }]]));
+assert.equal(er.querySelector(".add-form"), null, "form closes after deleting");
+// The Add form has no Delete button.
+er.querySelector("button.add")?.dispatchEvent(new window.Event("click"));
+assert.equal(er.querySelector(".add-form .delete"), null);
+er.querySelector(".add-form .cancel")?.dispatchEvent(new window.Event("click"));
+er.querySelector('button.edit[data-edit="2"]').dispatchEvent(new window.Event("click"));
 // One-time chores have no "counts from" choice.
 ef2("repeats").value = "once"; ef2("repeats").dispatchEvent(new window.Event("change"));
 assert.equal(ef2("schedule"), null);

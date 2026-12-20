@@ -287,7 +287,7 @@ async def test_example_templates(hass: HomeAssistant, entry):
 
 
 CARD = "/family_chore_tracker/family-chore-tracker-card.js"
-URL = f"{CARD}?v=1.3.0"
+URL = f"{CARD}?v=1.3.1"
 
 
 def _card_resources(hass):
@@ -548,3 +548,20 @@ async def test_done_date_rename_due_date_and_schedule(hass: HomeAssistant, entry
         await hass.services.async_call(
             DOMAIN, "update_chore", {"chore": "Nope", "name": "X"}, blocking=True
         )
+
+
+async def test_remove_chore(hass: HomeAssistant, entry):
+    lst = entry.runtime_data
+    await _add(hass, name="Dust", owner_mode="anyone")
+    await _add(hass, name="Sweep", owner_mode="anyone")
+    dust = lst.find("Dust")
+    await hass.services.async_call(DOMAIN, "remove_chore", {"chore": dust.id}, blocking=True)
+    assert lst.find("Dust") is None and lst.find("Sweep") is not None
+    # By name works too.
+    await hass.services.async_call(DOMAIN, "remove_chore", {"chore": "Sweep"}, blocking=True)
+    assert lst.find("Sweep") is None
+    await hass.async_block_till_done()
+    names = [c["name"] for c in hass.states.get("sensor.chores_due").attributes["chores"]]
+    assert "Dust" not in names and "Sweep" not in names
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "remove_chore", {"chore": "Nope"}, blocking=True)

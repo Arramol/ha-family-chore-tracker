@@ -353,6 +353,16 @@
           "description": "Extra details shown under the chore."
         }
       }
+    },
+    "remove_chore": {
+      "name": "Remove chore",
+      "description": "Deletes a chore. This can't be undone.",
+      "fields": {
+        "chore": {
+          "name": "Chore",
+          "description": "The chore's name or id."
+        }
+      }
     }
   }
 }

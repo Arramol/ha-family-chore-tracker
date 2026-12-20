@@ -75,6 +75,7 @@ EVENT_CHORE_DUE: Final = "family_chore_tracker_chore_due"
 SERVICE_ADD_CHORE: Final = "add_chore"
 SERVICE_COMPLETE_CHORE: Final = "complete_chore"
 SERVICE_UPDATE_CHORE: Final = "update_chore"
+SERVICE_REMOVE_CHORE: Final = "remove_chore"
 
 STORAGE_VERSION: Final = 1
 STORAGE_KEY: Final = DOMAIN
