@@ -52,13 +52,15 @@
           "people": "People",
           "helper": "Helper",
           "next_due": "Next due",
-          "notes": "Notes"
+          "notes": "Notes",
+          "schedule": "Next due date counts from"
         },
         "data_description": {
           "people": "For one person's chore, pick just that person. To take turns, pick everyone who takes turns; the first one picked goes first.",
           "helper": "Needed when someone who needs a helper (such as a child) is picked. Shown only on their turns.",
           "next_due": "Later due dates follow on from this date, whenever the chore is done. If a time is missed, only the most recent one is kept. For a one-time chore, this is when it's due.",
-          "unit": "Pick One time for a chore that doesn't repeat. It leaves the list once it's done, and Repeats every is ignored."
+          "unit": "Pick One time for a chore that doesn't repeat. It leaves the list once it's done, and Repeats every is ignored.",
+          "schedule": "The day it was done: a weekly chore done on Wednesday is next due the Wednesday after. The day it was due: it keeps to its own days, whenever it's done. Not used by one-time chores."
         }
       },
       "edit_chore": {
@@ -79,14 +81,16 @@
           "helper": "Helper",
           "next_due": "Next due",
           "notes": "Notes",
-          "turn": "Whose turn it is now"
+          "turn": "Whose turn it is now",
+          "schedule": "Next due date counts from"
         },
         "data_description": {
           "people": "For one person's chore, pick just that person. To take turns, pick everyone who takes turns; the first one picked goes first.",
           "helper": "Needed when someone who needs a helper (such as a child) is picked. Shown only on their turns.",
           "next_due": "Later due dates follow on from this date, whenever the chore is done. If a time is missed, only the most recent one is kept. For a one-time chore, this is when it's due.",
           "turn": "Only used when the chore takes turns.",
-          "unit": "Pick One time for a chore that doesn't repeat. It leaves the list once it's done, and Repeats every is ignored."
+          "unit": "Pick One time for a chore that doesn't repeat. It leaves the list once it's done, and Repeats every is ignored.",
+          "schedule": "The day it was done: a weekly chore done on Wednesday is next due the Wednesday after. The day it was due: it keeps to its own days, whenever it's done. Not used by one-time chores."
         }
       },
       "remove_chores": {
@@ -145,6 +149,12 @@
         "fixed": "Always the same person",
         "alternate": "Take turns",
         "anyone": "Anyone"
+      }
+    },
+    "schedule": {
+      "options": {
+        "done": "The day it was done",
+        "due": "The day it was due"
       }
     }
   },
@@ -217,6 +227,12 @@
     },
     "unknown_area": {
       "message": "No area named {area}."
+    },
+    "invalid_schedule": {
+      "message": "Choose what the next due date counts from."
+    },
+    "date_in_future": {
+      "message": "A chore can't be marked done on a date that hasn't come yet."
     }
   },
   "services": {
@@ -234,7 +250,7 @@
         },
         "date": {
           "name": "Date",
-          "description": "The day it was done. Defaults to today."
+          "description": "The day it was done. Defaults to today. Can't be in the future."
         }
       }
     },
@@ -273,6 +289,64 @@
         "next_due": {
           "name": "Next due",
           "description": "When it's first due, or when a one-time chore is due. Defaults to today."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Extra details shown under the chore."
+        },
+        "schedule": {
+          "name": "Next due date counts from",
+          "description": "done (the day it was done, the default) or due (the day it was due)."
+        }
+      }
+    },
+    "update_chore": {
+      "name": "Update chore",
+      "description": "Changes a chore's settings. Only the fields given change.",
+      "fields": {
+        "chore": {
+          "name": "Chore",
+          "description": "The chore's name or id."
+        },
+        "name": {
+          "name": "New name",
+          "description": "Renames the chore."
+        },
+        "area": {
+          "name": "Area",
+          "description": "Where the chore is done. Empty for no area."
+        },
+        "frequency": {
+          "name": "Repeats every",
+          "description": "How many units between times. Ignored for a one-time chore."
+        },
+        "unit": {
+          "name": "Unit",
+          "description": "Days, weeks or months, or once for a one-time chore that leaves the list when it's done."
+        },
+        "schedule": {
+          "name": "Next due date counts from",
+          "description": "done (the day it was done, the default) or due (the day it was due)."
+        },
+        "owner_mode": {
+          "name": "Who does it",
+          "description": "Always the same person, take turns, or anyone. Defaults to taking turns when two or more people are given."
+        },
+        "people": {
+          "name": "People",
+          "description": "Members' names."
+        },
+        "helper": {
+          "name": "Helper",
+          "description": "Who helps, when someone who needs a helper is given. Empty for none."
+        },
+        "turn": {
+          "name": "Whose turn it is now",
+          "description": "For a chore that takes turns."
+        },
+        "next_due": {
+          "name": "Next due",
+          "description": "The chore's next due date."
         },
         "notes": {
           "name": "Notes",

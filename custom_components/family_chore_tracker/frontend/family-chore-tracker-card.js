@@ -24,7 +24,7 @@
  *   show_add: true           # an Add chore button that opens a form in the card
  */
 
-const CARD_VERSION = "1.2.6";
+const CARD_VERSION = "1.3.0";
 
 // The newest Home Assistant connection any card has seen; the settings form
 // uses it to offer the list's members.
@@ -447,6 +447,9 @@ class ChoreTrackerCard extends HTMLElement {
     list.querySelectorAll("button.check").forEach((button) =>
       button.addEventListener("click", () => this._complete(button.dataset.id, button.dataset.name)),
     );
+    list.querySelectorAll("button.edit").forEach((button) =>
+      button.addEventListener("click", () => this._openEdit(button.dataset.edit)),
+    );
   }
 
   // ----- Add chore form -------------------------------------------------
@@ -466,9 +469,11 @@ class ChoreTrackerCard extends HTMLElement {
     const me = this._hass?.user?.name;
     const areaName = this._areaLabel(filters.area, chores);
     const draft = {
+      mode: "add",
       name: "",
       area: areaName && areaName !== NO_AREA ? areaName : "",
       repeats: "yes",
+      schedule: "done",
       frequency: 1,
       unit: "weeks",
       owner_mode: grownUps.length >= 2 ? "alternate" : grownUps.length === 1 ? "fixed" : "anyone",
@@ -495,6 +500,38 @@ class ChoreTrackerCard extends HTMLElement {
     this.shadowRoot.querySelector('.add-form [data-field="name"]')?.focus();
   }
 
+  /** Open the form for one chore, to change it or mark it done on a past day. */
+  _openEdit(choreId) {
+    const chores = this._hass?.states?.[this._entityId()]?.attributes?.chores || [];
+    const chore = chores.find((c) => c.id === choreId);
+    if (!chore) return;
+    const { members, grownUps } = this._people();
+    const people = chore.people_names || [];
+    this._draft = {
+      mode: "edit",
+      id: chore.id,
+      original: chore.name,
+      name: chore.name,
+      area: chore.area_name && chore.area_name !== NO_AREA ? chore.area_name : "",
+      repeats: chore.one_time ? "once" : "yes",
+      schedule: chore.schedule || "done",
+      frequency: chore.every || 1,
+      unit: chore.one_time ? "weeks" : chore.unit || "weeks",
+      owner_mode: chore.owner_mode || "anyone",
+      person: people[0] || grownUps[0] || members[0] || "",
+      people: chore.owner_mode === "alternate" ? [...people] : [...grownUps],
+      first: chore.owner_mode === "alternate" ? chore.owner_name : grownUps[0] || "",
+      helper: chore.helper_member || "",
+      next_due: chore.due,
+      notes: chore.notes || "",
+      done_on: todayString(),
+      error: "",
+      saving: false,
+    };
+    this._render();
+    this.shadowRoot.querySelector(".body")?.scrollTo?.(0, 0);
+  }
+
   _chosenPeople(draft = this._draft) {
     if (draft.owner_mode === "fixed") return draft.person ? [draft.person] : [];
     if (draft.owner_mode === "alternate") return draft.people;
@@ -517,6 +554,7 @@ class ChoreTrackerCard extends HTMLElement {
     const needsHelper = chosen.some((p) => needHelper.includes(p));
     const disabled = draft.saving ? " disabled" : "";
     const oneTime = draft.repeats === "once";
+    const editing = draft.mode === "edit";
 
     let whoFields = "";
     if (draft.owner_mode === "fixed") {
@@ -549,6 +587,7 @@ class ChoreTrackerCard extends HTMLElement {
 
     slot.innerHTML = `
       <form class="add-form">
+        ${editing ? `<div class="form-title wide">Edit ${escapeHtml(draft.original)}</div>` : ""}
         <label class="wide"><span>Chore</span>
           <input data-field="name" type="text" value="${escapeHtml(draft.name)}" placeholder="Wipe the counters" required>
         </label>
@@ -581,6 +620,16 @@ class ChoreTrackerCard extends HTMLElement {
           </label>`
           }
         </div>
+        ${
+          oneTime
+            ? ""
+            : `<label class="wide"><span>Next due date counts from</span>
+          <select data-field="schedule">
+            ${option("done", "The day it was done", draft.schedule !== "due")}
+            ${option("due", "The day it was due", draft.schedule === "due")}
+          </select>
+        </label>`
+        }
         <label class="wide"><span>Who does it</span>
           <select data-field="owner_mode" data-redraw>
             ${option("fixed", "Always the same person", draft.owner_mode === "fixed")}
@@ -596,10 +645,22 @@ class ChoreTrackerCard extends HTMLElement {
         <label class="wide"><span>Notes</span>
           <textarea data-field="notes" rows="2">${escapeHtml(draft.notes)}</textarea>
         </label>
+        ${
+          editing
+            ? `<div class="done-on wide">
+          <label><span>Done on</span>
+            <input data-field="done_on" type="date" max="${todayString()}" value="${escapeHtml(draft.done_on)}">
+          </label>
+          <button type="button" class="mark-done"${disabled}>Mark done</button>
+        </div>`
+            : ""
+        }
         ${draft.error ? `<div class="error wide" role="alert">${escapeHtml(draft.error)}</div>` : ""}
         <div class="actions wide">
           <button type="button" class="cancel"${disabled}>Cancel</button>
-          <button type="submit" class="save"${disabled}>${draft.saving ? "Adding…" : "Add chore"}</button>
+          <button type="submit" class="save"${disabled}>${
+            draft.saving ? (editing ? "Saving…" : "Adding…") : editing ? "Save changes" : "Add chore"
+          }</button>
         </div>
       </form>`;
 
@@ -627,6 +688,7 @@ class ChoreTrackerCard extends HTMLElement {
         this._renderForm();
       }),
     );
+    form.querySelector(".mark-done")?.addEventListener("click", () => this._markDone());
     form.querySelector(".cancel").addEventListener("click", () => {
       this._draft = null;
       this._render();
@@ -679,27 +741,66 @@ class ChoreTrackerCard extends HTMLElement {
       const start = people.indexOf(draft.first);
       if (start > 0) people = [...people.slice(start), ...people.slice(0, start)];
     }
+    const editing = draft.mode === "edit";
     const data = {
       name: draft.name.trim(),
       frequency: draft.repeats === "once" ? 1 : Number(draft.frequency),
       unit: draft.repeats === "once" ? "once" : draft.unit,
+      schedule: draft.schedule === "due" ? "due" : "done",
       owner_mode: draft.owner_mode,
       next_due: draft.next_due,
       notes: draft.notes.trim(),
     };
-    if (draft.owner_mode !== "anyone") data.people = people;
-    if (draft.area) data.area = draft.area;
-    if (draft.helper) data.helper = draft.helper;
+    if (editing) {
+      // Changing a chore: say which one, and clear what was taken away.
+      data.chore = draft.id;
+      data.area = draft.area || "";
+      data.helper = draft.helper || "";
+      if (draft.owner_mode !== "anyone") data.people = this._chosenPeople();
+      if (draft.owner_mode === "alternate" && draft.first) data.turn = draft.first;
+    } else {
+      if (draft.owner_mode !== "anyone") data.people = people;
+      if (draft.area) data.area = draft.area;
+      if (draft.helper) data.helper = draft.helper;
+    }
     draft.saving = true;
     draft.error = "";
     this._renderForm();
     try {
-      await this._hass.callService("family_chore_tracker", "add_chore", data);
+      await this._hass.callService("family_chore_tracker", editing ? "update_chore" : "add_chore", data);
       this._draft = null;
       this._render();
     } catch (err) {
       draft.saving = false;
-      draft.error = `Couldn't add the chore: ${err?.message || err}`;
+      draft.error = `Couldn't ${editing ? "save" : "add"} the chore: ${err?.message || err}`;
+      this._renderForm();
+    }
+  }
+
+  /** Mark the chore being edited as done on the day picked in the form. */
+  async _markDone() {
+    const draft = this._draft;
+    if (!draft || draft.mode !== "edit") return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.done_on || "")) {
+      draft.error = "Pick the day it was done.";
+      this._renderForm();
+      return;
+    }
+    if (draft.done_on > todayString()) {
+      draft.error = "Pick a day that has already come.";
+      this._renderForm();
+      return;
+    }
+    draft.saving = true;
+    draft.error = "";
+    this._renderForm();
+    try {
+      await this._hass.callService("family_chore_tracker", "complete_chore", { chore: draft.id, date: draft.done_on });
+      this._draft = null;
+      this._render();
+    } catch (err) {
+      draft.saving = false;
+      draft.error = `Couldn't mark it done: ${err?.message || err}`;
       this._renderForm();
     }
   }
@@ -750,10 +851,11 @@ class ChoreTrackerCard extends HTMLElement {
           ${busy ? "disabled" : ""} title="Mark done" aria-label="Mark ${escapeHtml(chore.name)} done">
           <ha-icon icon="${busy ? "mdi:check-circle" : "mdi:checkbox-blank-circle-outline"}"></ha-icon>
         </button>
-        <div class="info">
+        <button class="info edit" data-edit="${escapeHtml(chore.id)}" title="Edit or mark done on another day"
+          aria-label="Edit ${escapeHtml(chore.name)}">
           <div class="name">${escapeHtml(chore.name)}</div>
           <div class="sub">${escapeHtml(parts.join(" · "))}</div>
-        </div>
+        </button>
         <div class="due">${escapeHtml(when)}</div>
       </div>`;
   }
@@ -825,6 +927,8 @@ const STYLE = `
   .check:hover { background: var(--secondary-background-color); }
   .check[disabled] { color: var(--success-color, #43a047); cursor: default; }
   .info { flex: 1; min-width: 0; }
+  button.info { border: none; background: none; padding: 0; margin: 0; font: inherit; color: inherit;
+    text-align: left; cursor: pointer; display: block; }
   .name { color: var(--primary-text-color); }
   .sub { font-size: 0.85em; color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; }
@@ -851,6 +955,12 @@ const STYLE = `
     color: var(--primary-text-color); }
   .add-form label.box input { width: auto; margin: 0; }
   .add-form .error { color: var(--error-color, #db4437); font-size: 0.95em; }
+  .add-form .form-title { font-size: 1em; font-weight: 500; color: var(--primary-text-color); }
+  .add-form .done-on { flex-direction: row; align-items: flex-end; gap: 8px; padding-top: 8px;
+    border-top: 1px solid var(--divider-color); }
+  .add-form .done-on label { flex: 1; }
+  .add-form .mark-done { border: none; border-radius: 6px; padding: 8px 12px; font: inherit; cursor: pointer;
+    background: var(--primary-color); color: var(--text-primary-color, #fff); }
   .add-form .actions { flex-direction: row; justify-content: flex-end; gap: 8px; }
   .add-form .actions button { border: none; border-radius: 18px; padding: 8px 16px; font: inherit;
     cursor: pointer; }

@@ -16,6 +16,8 @@ from .const import (
     OWNER_ANYONE,
     OWNER_FIXED,
     OWNER_MODES,
+    SCHEDULE_DONE,
+    SCHEDULES,
     UNIT_DAYS,
     UNIT_MONTHS,
     UNIT_ONCE,
@@ -104,6 +106,9 @@ class Chore:
     # February.
     anchor: date | None = None
     step: int = 0
+    # What the next due date counts from: the day it was done, or the day it
+    # was due (see `complete`).
+    schedule: str = SCHEDULE_DONE
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
 
     def __post_init__(self) -> None:
@@ -112,6 +117,8 @@ class Chore:
             raise ValueError(f"Unknown unit: {self.unit}")
         if self.owner_mode not in OWNER_MODES:
             raise ValueError(f"Unknown owner mode: {self.owner_mode}")
+        if self.schedule not in SCHEDULES:
+            raise ValueError(f"Unknown schedule: {self.schedule}")
         self.frequency = max(1, int(self.frequency))
         if self.people:
             self.turn %= len(self.people)
@@ -143,8 +150,11 @@ class Chore:
         time instead of piling up. Whose turn it is stays the same, since
         nobody did it. Returns how many times were dropped.
         """
-        if self.one_time:
-            return 0  # it has no later time: it stays due until it's done
+        if self.one_time or self.schedule == SCHEDULE_DONE:
+            # A one-time chore has no later time, and a chore that counts from
+            # when it's done has no next time until it's done: either stays
+            # due until it's done.
+            return 0
         dropped = 0
         while self.occurrence(self.step + 1) <= today:
             self.step += 1
@@ -194,12 +204,15 @@ class Chore:
         return "upcoming"
 
     def complete(self, on: date, by: str | None = None) -> None:
-        """Mark the chore done and schedule the next time.
+        """Mark the chore done on `on` and schedule the next time.
 
-        The next due date counts from the due date, not from the day it was
-        done: a weekly chore due on Monday and done on Wednesday is next due
-        the following Monday. Done early, it moves to the time after the one
-        it was due. Either way the new due date is after `on`.
+        Counting from when it was done (the default), a weekly chore done on
+        Wednesday is next due the Wednesday after.
+
+        Counting from the due date, a weekly chore due on Monday and done on
+        Wednesday is next due the following Monday. Done early, it moves to
+        the time after the one it was due. Either way the new due date is
+        after `on`.
 
         For an alternating chore, the turn passes to the person after whoever
         did it. So if Jordan does a chore on Taylor's turn, the next turn is
@@ -212,11 +225,14 @@ class Chore:
             self.last_done = on
             self.last_done_by = by
             return
-        self.roll_forward(on)
+        if self.schedule == SCHEDULE_DONE:
+            self.restart_schedule(add_interval(on, self.frequency, self.unit))
+        else:
+            self.roll_forward(on)
+            self.step += 1
+            self.next_due = self.occurrence(self.step)
         self.last_done = on
         self.last_done_by = by
-        self.step += 1
-        self.next_due = self.occurrence(self.step)
         if self.owner_mode == OWNER_ALTERNATE and self.people:
             if by is not None and by in self.people:
                 self.turn = (self.people.index(by) + 1) % len(self.people)
@@ -246,6 +262,7 @@ class Chore:
             "helper": self.helper,
             "anchor": self.anchor.isoformat() if self.anchor else None,
             "step": self.step,
+            "schedule": self.schedule,
         }
 
     @classmethod
@@ -273,6 +290,8 @@ class Chore:
             # starts at their next due date.
             anchor=date.fromisoformat(data["anchor"]) if data.get("anchor") else None,
             step=data.get("step", 0),
+            # Chores saved before version 1.3 count from when they're done.
+            schedule=data.get("schedule", SCHEDULE_DONE),
         )
 
 

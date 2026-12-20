@@ -237,7 +237,7 @@ assert.equal(field("name").value, "Wipe counters");
 fr.querySelector(".add-form").dispatchEvent(new window.Event("submit", { cancelable: true }));
 await new Promise((r) => setTimeout(r, 0));
 assert.equal(j(calls), j([["family_chore_tracker", "add_chore", {
-  name: "Wipe counters", frequency: 2, unit: "days", owner_mode: "alternate",
+  name: "Wipe counters", frequency: 2, unit: "days", schedule: "done", owner_mode: "alternate",
   next_due: calls[0][2].next_due, notes: "Use the spray",
   people: ["Sam", "Jordan", "Taylor"], area: "Kitchen", helper: "Taylor" }]]));
 assert.match(calls[0][2].next_due, /^\d{4}-\d{2}-\d{2}$/);
@@ -283,6 +283,62 @@ const onceState = { ...state, attributes: { ...state.attributes, chores: [{ ...c
 const lc = window.document.createElement("family-chore-tracker-card");
 lc.setConfig({ show_filters: false }); lc.hass = { ...hass, states: { "sensor.chores_due": onceState } };
 assert.match(lc.shadowRoot.querySelector(".sub").textContent, /One time/);
+
+// Editing a chore from the card: tap its name.
+calls.length = 0;
+const editState = {
+  ...state,
+  attributes: {
+    ...state.attributes,
+    chores: [{ ...chores[1], every: 1, unit: "weeks", schedule: "done", owner_mode: "alternate",
+      people_names: ["Sam", "Taylor"], helper_member: "Jordan", notes: "Bowl by the door" }],
+  },
+};
+const ec2 = window.document.createElement("family-chore-tracker-card");
+ec2.setConfig({ show_filters: false });
+ec2.hass = { ...hass, states: { "sensor.chores_due": editState } };
+const er = ec2.shadowRoot;
+const ef2 = (n) => er.querySelector(`.add-form [data-field="${n}"]`);
+er.querySelector('button.edit[data-edit="2"]').dispatchEvent(new window.Event("click"));
+assert.match(er.querySelector(".add-form .form-title").textContent, /Edit Feed dog/);
+assert.equal(ef2("name").value, "Feed dog");
+assert.equal(ef2("area").value, "Kitchen");
+assert.equal(ef2("schedule").value, "done");
+assert.equal(ef2("owner_mode").value, "alternate");
+assert.equal(ef2("first").value, "Sam");
+assert.equal(ef2("helper").value, "Jordan");
+assert.equal(ef2("next_due").value, "2026-12-19");
+assert.equal(ef2("notes").value, "Bowl by the door");
+// Rename it, move its due date, and count from the due date.
+ef2("name").value = "Feed the dog"; ef2("name").dispatchEvent(new window.Event("input"));
+ef2("next_due").value = "2026-12-22"; ef2("next_due").dispatchEvent(new window.Event("input"));
+ef2("schedule").value = "due"; ef2("schedule").dispatchEvent(new window.Event("change"));
+er.querySelector(".add-form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+await new Promise((r) => setTimeout(r, 0));
+assert.equal(j(calls), j([["family_chore_tracker", "update_chore", {
+  name: "Feed the dog", frequency: 1, unit: "weeks", schedule: "due", owner_mode: "alternate",
+  next_due: "2026-12-22", notes: "Bowl by the door", chore: "2", area: "Kitchen", helper: "Jordan",
+  people: ["Sam", "Taylor"], turn: "Sam" }]]));
+assert.equal(er.querySelector(".add-form"), null, "form closes after saving");
+// Mark it done on an earlier day.
+calls.length = 0;
+er.querySelector('button.edit[data-edit="2"]').dispatchEvent(new window.Event("click"));
+ef2("done_on").value = "2026-12-18"; ef2("done_on").dispatchEvent(new window.Event("input"));
+er.querySelector(".add-form .mark-done").dispatchEvent(new window.Event("click"));
+await new Promise((r) => setTimeout(r, 0));
+assert.equal(j(calls), j([["family_chore_tracker", "complete_chore", { chore: "2", date: "2026-12-18" }]]));
+assert.equal(er.querySelector(".add-form"), null);
+// A day that hasn't come yet is refused in the form.
+calls.length = 0;
+er.querySelector('button.edit[data-edit="2"]').dispatchEvent(new window.Event("click"));
+ef2("done_on").value = "2999-01-01"; ef2("done_on").dispatchEvent(new window.Event("input"));
+er.querySelector(".add-form .mark-done").dispatchEvent(new window.Event("click"));
+await new Promise((r) => setTimeout(r, 0));
+assert.equal(calls.length, 0);
+assert.match(er.querySelector(".add-form .error").textContent, /already come/);
+// One-time chores have no "counts from" choice.
+ef2("repeats").value = "once"; ef2("repeats").dispatchEvent(new window.Event("change"));
+assert.equal(ef2("schedule"), null);
 
 // Server error stays in the form.
 const failing = { ...hass, callService: async () => { throw new Error("There's already a chore with that name."); } };

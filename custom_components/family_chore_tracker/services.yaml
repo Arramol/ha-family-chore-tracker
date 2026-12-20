@@ -64,3 +64,76 @@ add_chore:
       selector:
         text:
           multiline: true
+    schedule:
+      default: done
+      selector:
+        select:
+          translation_key: schedule
+          options:
+            - done
+            - due
+
+update_chore:
+  fields:
+    chore:
+      required: true
+      example: "Vacuum"
+      selector:
+        text:
+    name:
+      example: "Vacuum the stairs"
+      selector:
+        text:
+    area:
+      selector:
+        area:
+    frequency:
+      selector:
+        number:
+          min: 1
+          max: 365
+          mode: box
+    unit:
+      selector:
+        select:
+          translation_key: unit
+          options:
+            - days
+            - weeks
+            - months
+            - once
+    schedule:
+      selector:
+        select:
+          translation_key: schedule
+          options:
+            - done
+            - due
+    owner_mode:
+      selector:
+        select:
+          translation_key: owner_mode
+          options:
+            - fixed
+            - alternate
+            - anyone
+    people:
+      example: "Jordan, Taylor"
+      selector:
+        text:
+          multiple: true
+    helper:
+      example: "Taylor"
+      selector:
+        text:
+    turn:
+      example: "Taylor"
+      selector:
+        text:
+    next_due:
+      selector:
+        date:
+    notes:
+      selector:
+        text:
+          multiline: true

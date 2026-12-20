@@ -29,6 +29,12 @@ UNIT_MONTHS: Final = "months"
 UNIT_ONCE: Final = "once"
 UNITS: Final = [UNIT_DAYS, UNIT_WEEKS, UNIT_MONTHS, UNIT_ONCE]
 
+# What a repeating chore's next due date counts from.
+SCHEDULE_DONE: Final = "done"  # the day it was done
+SCHEDULE_DUE: Final = "due"  # the day it was due
+SCHEDULES: Final = [SCHEDULE_DONE, SCHEDULE_DUE]
+DEFAULT_SCHEDULE: Final = SCHEDULE_DONE
+
 # Filters shared by the filter selects and the filtered to-do list.
 FILTER_AREA: Final = "area"
 FILTER_PERSON: Final = "person"
@@ -57,6 +63,7 @@ ATTR_NEXT_DUE: Final = "next_due"
 ATTR_NOTES: Final = "notes"
 ATTR_OWNER_MODE: Final = "owner_mode"
 ATTR_PEOPLE: Final = "people"
+ATTR_SCHEDULE: Final = "schedule"
 ATTR_TURN: Final = "turn"
 ATTR_UNIT: Final = "unit"
 
@@ -67,6 +74,7 @@ EVENT_CHORE_DUE: Final = "family_chore_tracker_chore_due"
 # Actions.
 SERVICE_ADD_CHORE: Final = "add_chore"
 SERVICE_COMPLETE_CHORE: Final = "complete_chore"
+SERVICE_UPDATE_CHORE: Final = "update_chore"
 
 STORAGE_VERSION: Final = 1
 STORAGE_KEY: Final = DOMAIN

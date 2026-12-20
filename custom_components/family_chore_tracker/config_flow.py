@@ -44,6 +44,7 @@ from .const import (
     ATTR_OWNER_MODE,
     ATTR_PEOPLE,
     ATTR_TURN,
+    ATTR_SCHEDULE,
     ATTR_UNIT,
     CONF_HELPERS_NEEDED,
     CONF_OTHER_MEMBERS,
@@ -53,6 +54,8 @@ from .const import (
     DEFAULT_REMINDER_TIME,
     DOMAIN,
     OWNER_MODES,
+    DEFAULT_SCHEDULE,
+    SCHEDULES,
     UNIT_WEEKS,
     UNITS,
 )
@@ -197,6 +200,13 @@ def _chore_schema(
             )
         ),
         vol.Required(
+            ATTR_SCHEDULE, default=defaults.get(ATTR_SCHEDULE, DEFAULT_SCHEDULE)
+        ): SelectSelector(
+            SelectSelectorConfig(
+                options=SCHEDULES, translation_key="schedule", mode=SelectSelectorMode.LIST
+            )
+        ),
+        vol.Required(
             ATTR_OWNER_MODE, default=defaults.get(ATTR_OWNER_MODE, OWNER_MODES[1])
         ): SelectSelector(
             SelectSelectorConfig(
@@ -229,6 +239,7 @@ def _chore_changes(user_input: dict[str, Any]) -> dict[str, Any]:
         # A one-time chore ignores "Repeats every".
         "frequency": int(user_input.get(ATTR_FREQUENCY) or 1),
         "unit": user_input[ATTR_UNIT],
+        "schedule": user_input.get(ATTR_SCHEDULE, DEFAULT_SCHEDULE),
         "owner_mode": user_input[ATTR_OWNER_MODE],
         "people": user_input.get(ATTR_PEOPLE, []),
         "helper": user_input.get(ATTR_HELPER) or None,
@@ -330,6 +341,7 @@ class ChoreTrackerOptionsFlow(OptionsFlow):
             ATTR_AREA: chore.area_id,
             ATTR_FREQUENCY: chore.frequency,
             ATTR_UNIT: chore.unit,
+            ATTR_SCHEDULE: chore.schedule,
             ATTR_OWNER_MODE: chore.owner_mode,
             ATTR_PEOPLE: chore.people,
             ATTR_HELPER: chore.helper,

@@ -287,7 +287,7 @@ async def test_example_templates(hass: HomeAssistant, entry):
 
 
 CARD = "/family_chore_tracker/family-chore-tracker-card.js"
-URL = f"{CARD}?v=1.2.6"
+URL = f"{CARD}?v=1.3.0"
 
 
 def _card_resources(hass):
@@ -359,10 +359,11 @@ async def test_missed_times_roll_forward(hass: HomeAssistant, entry, freezer):
     lst = entry.runtime_data
     # Weekly, first due two weeks ago: only the latest time (today) is kept.
     await _add(hass, name="Vacuum", owner_mode="alternate", people=["Jordan", "Taylor"],
-               next_due="2026-12-05")
+               next_due="2026-12-05", schedule="due")
     assert lst.find("Vacuum").next_due == date(2026, 12, 19)
     # Weekly, due 4 days ago: still within its week, so it stays overdue.
-    await _add(hass, name="Bins", owner_mode="fixed", people=["Taylor"], next_due="2026-12-15")
+    await _add(hass, name="Bins", owner_mode="fixed", people=["Taylor"], next_due="2026-12-15",
+               schedule="due")
     assert lst.find("Bins").next_due == date(2026, 12, 15)
     assert hass.states.get("todo.chores").state == "2"
 
@@ -487,4 +488,63 @@ async def test_one_time_in_options_flow(hass: HomeAssistant, entry):
     await hass.services.async_call(
         DOMAIN, "complete_chore", {"chore": "Fix fence"}, blocking=True
     )
-    assert lst.find("Fix fence").next_due == date(2027, 1, 27)
+    # Counting from when it's done (the default): done today, Dec 19.
+    assert lst.find("Fix fence").next_due == date(2027, 1, 19)
+
+
+async def test_done_date_rename_due_date_and_schedule(hass: HomeAssistant, entry):
+    lst = entry.runtime_data
+    await _add(hass, name="Mop", frequency=1, unit="weeks", owner_mode="alternate",
+               people=["Jordan", "Taylor"], next_due="2026-12-14")
+    assert lst.find("Mop").schedule == "done"
+    summary = {c["name"]: c for c in hass.states.get("sensor.chores_due").attributes["chores"]}
+    assert summary["Mop"]["schedule"] == "done" and summary["Mop"]["every"] == 1
+    assert summary["Mop"]["unit"] == "weeks"
+    assert summary["Mop"]["people_names"] == ["Jordan", "Taylor"]
+
+    # Done on Dec 17 (two days ago): next due a week after that.
+    await hass.services.async_call(
+        DOMAIN, "complete_chore", {"chore": "Mop", "completed_by": "Taylor", "date": "2026-12-17"},
+        blocking=True,
+    )
+    mop = lst.find("Mop")
+    assert mop.last_done == date(2026, 12, 17) and mop.next_due == date(2026, 12, 24)
+    # A date that hasn't come yet is refused.
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "complete_chore", {"chore": "Mop", "date": "2026-12-20"}, blocking=True
+        )
+
+    # Rename it and move its due date.
+    await hass.services.async_call(
+        DOMAIN, "update_chore",
+        {"chore": mop.id, "name": "Mop the floors", "next_due": "2026-12-27", "area": "Kitchen"},
+        blocking=True,
+    )
+    assert lst.find("Mop") is None
+    mop = lst.find("Mop the floors")
+    assert mop.next_due == date(2026, 12, 27) and lst.area_name(mop.area_id) == "Kitchen"
+    assert mop.people == ["person.jordan", "person.taylor"]  # unchanged
+
+    # Switch it to count from the due date: done late, it keeps its day.
+    await hass.services.async_call(
+        DOMAIN, "update_chore", {"chore": "Mop the floors", "schedule": "due", "area": ""},
+        blocking=True,
+    )
+    assert mop.schedule == "due" and mop.area_id is None
+    await hass.services.async_call(
+        DOMAIN, "complete_chore", {"chore": "Mop the floors", "date": "2026-12-19"}, blocking=True
+    )
+    assert mop.next_due == date(2027, 1, 3)
+
+    # A new chore can count from its due date from the start.
+    await _add(hass, name="Bins", owner_mode="anyone", schedule="due")
+    assert lst.find("Bins").schedule == "due"
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "update_chore", {"chore": "Bins", "name": "Mop the floors"}, blocking=True
+        )
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "update_chore", {"chore": "Nope", "name": "X"}, blocking=True
+        )

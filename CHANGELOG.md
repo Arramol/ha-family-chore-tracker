@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Each repeating chore now has a **Next due date counts from** setting: **the day it was done** (new default) or **the day it was due** (how 1.1 to 1.2 worked). It's in the card's forms, in **Configure**, and in the actions as `schedule: done` or `schedule: due`.
+- **Chores saved by earlier versions switch to counting from the day they're done.** To keep one on its own days, edit it and pick **The day it was due**.
+- Tap a chore's name on a card to edit it: rename it, move its next due date, or change any other setting.
+- The edit form's **Mark done** button records a chore done on an earlier day (**Done on**). The `complete_chore` action's `date` does the same, and a day that hasn't come yet is refused.
+- New action `family_chore_tracker.update_chore` changes a chore's settings.
+- `sensor.chores_due` shows each chore's settings (`every`, `unit`, `schedule`, `people_names`, `helper_member`, `notes`) for the cards' edit form.
+
 ## 1.2.6
 
 - Fixed: in the **Add card** menu, only "Chores: all chores" seemed to have a preview. Its preview listed every chore and was very tall, and the menu centres each preview in that height, so the other chore cards' previews sat far down, out of sight. Previews now show only the first few chores.

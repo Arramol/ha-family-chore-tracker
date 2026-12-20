@@ -35,6 +35,8 @@ from .const import (
     OWNER_ALTERNATE,
     OWNER_ANYONE,
     OWNER_FIXED,
+    SCHEDULE_DONE,
+    SCHEDULES,
     STORAGE_KEY,
     STORAGE_VERSION,
 )
@@ -313,6 +315,13 @@ class ChoreList:
             "owner_mode": chore.owner_mode,
             "frequency": describe_frequency(chore.frequency, chore.unit),
             "one_time": chore.one_time,
+            # The chore's settings, for the dashboard cards' edit form.
+            "every": chore.frequency,
+            "unit": chore.unit,
+            "schedule": chore.schedule,
+            "people_names": [self.member_name(p) for p in chore.people],
+            "helper_member": self.member_name(chore.helper),
+            "notes": chore.notes,
             "last_done": chore.last_done.isoformat() if chore.last_done else None,
             "last_done_by": self.member_name(chore.last_done_by),
         }
@@ -390,6 +399,7 @@ class ChoreList:
         area_id: str | None = None,
         next_due: date | None = None,
         notes: str = "",
+        schedule: str = SCHEDULE_DONE,
     ) -> Chore:
         """Add a chore."""
         name = name.strip()
@@ -400,6 +410,8 @@ class ChoreList:
         if owner_mode == OWNER_ANYONE:
             people, helper = [], None
         self._check(owner_mode, people, helper)
+        if schedule not in SCHEDULES:
+            raise ChoreError("invalid_schedule")
         chore = Chore(
             name=name,
             frequency=frequency,
@@ -410,6 +422,7 @@ class ChoreList:
             area_id=area_id,
             next_due=next_due or self.today(),
             notes=notes,
+            schedule=schedule,
         )
         chore.roll_forward(self.today())
         self.chores[chore.id] = chore
@@ -431,6 +444,9 @@ class ChoreList:
         if owner_mode == OWNER_ANYONE:
             people, helper = [], None
         self._check(owner_mode, people, helper)
+        schedule = changes.get("schedule") or chore.schedule
+        if schedule not in SCHEDULES:
+            raise ChoreError("invalid_schedule")
         current_owner = chore.owner
         old_frequency, old_unit = chore.frequency, chore.unit
         chore.name = name
@@ -449,6 +465,7 @@ class ChoreList:
             # A new due date or interval starts the schedule over from there.
             chore.restart_schedule(new_due)
         chore.notes = changes.get("notes", chore.notes)
+        chore.schedule = schedule
         # Keep the same person's turn if they are still in the rotation.
         turn_person = changes.get("turn") or current_owner
         chore.turn = 0
@@ -472,9 +489,12 @@ class ChoreList:
         A one-time chore is removed instead; the event still says who did it.
         """
         chore = self.chores[chore_id]
+        on = on or self.today()
+        if on > self.today():
+            raise ChoreError("date_in_future")
         was_owner = chore.owner
         helped_by = self.helper_of(chore)
-        chore.complete(on or self.today(), by)
+        chore.complete(on, by)
         if chore.one_time:
             self.chores.pop(chore.id, None)
         await self._async_save()

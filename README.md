@@ -12,9 +12,10 @@ Shared household chores in Home Assistant, repeating or one time, with dashboard
 - Members can be marked as **needing a helper**. A chore given to them names a helper, who shows on their turns.
 - Each chore repeats every so many **days, weeks or months**, and remembers when it was last done and by whom.
 - A chore can also be **one time**: it stays on the list until it's done, then leaves the list. It keeps its due date (it doesn't move on when the date passes), and the completed event still says who did it.
-- Checking a chore off records who did it (the person linked to the signed-in user), passes the turn on, and moves the due date to the chore's next time. The chore then shows as unchecked again with its new date.
-- Due dates keep to the chore's schedule. The next due date counts from the previous due date, not the day it was done: a weekly chore due Monday and done Wednesday is next due the following Monday.
-- Only the most recent time of a chore is kept. If a chore isn't done before its next time arrives, it moves to that time instead of piling up, and it stays the same person's turn, since nobody did it. Monthly chores on the 29th to 31st keep their day where the month has it (the 31st, then February 28, then March 31).
+- Checking a chore off records who did it (the person linked to the signed-in user), passes the turn on, and moves the due date to the chore's next time. The chore then shows as unchecked again with its new date. On a card you can also mark a chore done on an earlier day.
+- Each repeating chore's **next due date counts from** one of two days, set per chore:
+  - **The day it was done** (the default): a weekly chore done on Wednesday is next due the Wednesday after. A chore that isn't done stays due, and its overdue days add up.
+  - **The day it was due**: the chore keeps to its own days. A weekly chore due Monday and done Wednesday is next due the following Monday. If it isn't done before its next time arrives, it moves to that time instead of piling up, and it stays the same person's turn, since nobody did it. Monthly chores on the 29th to 31st keep their day where the month has it (the 31st, then February 28, then March 31).
 - For a turn-taking chore, the next turn goes to the member after whoever did it. If Jordan does a chore on Taylor's turn, it's still Taylor's turn next time.
 - **Dashboard cards** with their own filters for due date, person and area, and an **Add chore** button. They show up in the dashboard's **Add card** menu.
 - Actions and events for reminders and other automations.
@@ -101,7 +102,9 @@ With `show_filters: true`, the card shows Due, Person and Area dropdowns. Changi
 
 **Add chore** opens a form in the card with every chore setting. It starts from the card's own filters: on a Kitchen card the area is Kitchen, and on a card for one person the chore is theirs. If that person needs a helper, the signed-in user is picked as the helper when they can help.
 
-If a chore is checked off by mistake, fix it under **Configure > Edit a chore** (change **Whose turn it is now** and **Next due**). Changing **Next due** or how often a chore repeats starts its schedule over from the new due date.
+**Edit a chore** by tapping its name on a card. The same form opens with all of the chore's settings, so you can rename it, move its next due date, or change anything else. Its **Mark done** button, with a **Done on** day, records a chore done on an earlier day; its next due date then counts from that day (or from its due date, if the chore is set that way). The same changes can be made under **Configure > Edit a chore**.
+
+If a chore is checked off by mistake, fix it in the card's edit form or under **Configure > Edit a chore** (change **Whose turn it is now** and **Next due**). Changing **Next due** or how often a chore repeats starts its schedule over from the new due date.
 
 If the card doesn't show or still looks the same after an update, refresh the page or close and reopen the phone app. In the Android companion app, use **Settings > Companion app > Troubleshooting > Reset frontend cache**, and if that isn't enough, also clear the app's own cache in Android's settings (**Apps > Home Assistant > Storage > Clear cache**). The card's version shows under **Title** in its settings, so you can check which version is loaded. If you added the card as a resource by hand before version 1.2.1, you can leave it: the integration takes it over and keeps its version up to date, so it isn't loaded twice.
 
@@ -137,7 +140,7 @@ action: family_chore_tracker.complete_chore
 data:
   chore: Feed the dog    # name, case doesn't matter
   completed_by: Sam      # optional; defaults to the user who ran it
-  date: "2026-12-19"     # optional; defaults to today
+  date: "2026-12-19"     # optional; the day it was done; defaults to today, can't be in the future
 ```
 
 ```yaml
@@ -151,6 +154,16 @@ data:
   people: [Sam]
   helper: Taylor
   next_due: "2026-12-21"
+  schedule: done          # next due date counts from the day it was done (done) or was due (due)
+```
+
+```yaml
+action: family_chore_tracker.update_chore
+data:
+  chore: Tidy room        # name or id
+  name: Tidy bedroom      # any of the add_chore fields, plus turn; only those given change
+  next_due: "2026-12-23"
+  area: ""                # an empty area or helper clears it
 ```
 
 For a one-time chore, set `unit: once` and leave out `frequency`. Without `next_due` it's due today.
