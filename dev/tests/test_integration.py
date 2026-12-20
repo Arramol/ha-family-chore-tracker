@@ -291,7 +291,7 @@ async def test_card_loaded_on_dashboards(hass: HomeAssistant, entry):
 
     from custom_components.family_chore_tracker import CARD_FILE
 
-    url = "/family_chore_tracker/family-chore-tracker-card.js?v=1.1.0"
+    url = "/family_chore_tracker/family-chore-tracker-card.js?v=1.2.0"
     assert CARD_FILE.exists()
     assert url in hass.data[DATA_EXTRA_MODULE_URL].urls
     await hass.config_entries.async_unload(entry.entry_id)
@@ -346,3 +346,96 @@ async def test_missed_times_roll_forward(hass: HomeAssistant, entry, freezer):
     lst = entry.runtime_data
     assert lst.find("Vacuum").next_due == date(2027, 1, 16)
     assert lst.find("Bins").next_due == date(2027, 1, 19)
+
+
+async def test_one_time_chores(hass: HomeAssistant, entry, freezer, hass_admin_user):
+    done = async_capture_events(hass, "family_chore_tracker_chore_completed")
+    lst = entry.runtime_data
+    # From the add_chore action, with a helper because Sam needs one.
+    await _add(hass, name="Return library books", unit="once", owner_mode="fixed",
+               people=["Sam"], helper="Taylor", area="Kids' Room", next_due="2026-12-16")
+    # With no due date it's due today.
+    await _add(hass, name="Hang pictures", unit="once", owner_mode="anyone")
+    books = lst.find("Return library books")
+    assert books.one_time and books.next_due == date(2026, 12, 16)
+    assert lst.find("Hang pictures").next_due == date(2026, 12, 19)
+
+    summary = {c["name"]: c for c in hass.states.get("sensor.chores_due").attributes["chores"]}
+    assert summary["Return library books"]["one_time"] is True
+    assert summary["Return library books"]["frequency"] == "one time"
+    assert summary["Return library books"]["helper_name"] == "Taylor"
+    items = {i["summary"]: i for i in await _items(hass)}
+    assert " · one time" in items["Hang pictures"]["description"]
+
+    # Days later it hasn't moved: one-time chores don't roll forward.
+    freezer.move_to("2026-12-22 08:00:00-06:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert lst.find("Return library books").next_due == date(2026, 12, 16)
+
+    # Notes edited on the to-do list keep it one-time.
+    await hass.services.async_call(
+        "todo", "update_item",
+        {"entity_id": "todo.chores", "item": "Hang pictures", "description": "Hallway"},
+        blocking=True,
+    )
+    assert lst.find("Hang pictures").notes == "Hallway" and lst.find("Hang pictures").one_time
+
+    # Checking it off on the to-do list removes it and says who did it.
+    await hass.services.async_call(
+        "todo", "update_item",
+        {"entity_id": "todo.chores", "item": "Hang pictures", "status": "completed"},
+        blocking=True, context=Context(user_id=hass_admin_user.id),
+    )
+    assert lst.find("Hang pictures") is None
+    assert "Hang pictures" not in {i["summary"] for i in await _items(hass)}
+    event = done[-1].data
+    assert event["chore"] == "Hang pictures" and event["completed_by"] == "person.jordan"
+    assert event["one_time"] is True and event["next_due"] is None
+    assert event["next_owner"] is None and not event["alternates"]
+
+    # From the action, too; removal is saved, so a restart doesn't bring it back.
+    await hass.services.async_call(
+        DOMAIN, "complete_chore",
+        {"chore": "Return library books", "completed_by": "Sam"}, blocking=True,
+    )
+    assert done[-1].data["completed_by_name"] == "Sam" and done[-1].data["was_helper"] == "person.taylor"
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.chores == {}
+
+
+async def test_one_time_in_options_flow(hass: HomeAssistant, entry):
+    lst = entry.runtime_data
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_chore"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"name": "Fix fence", "frequency": 3, "unit": "once", "owner_mode": "fixed",
+         "people": ["person.taylor"], "next_due": "2026-12-27", "notes": ""},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    fence = lst.find("Fix fence")
+    assert fence.one_time and fence.next_due == date(2026, 12, 27)
+    # Edited into a repeating chore, it repeats from its due date.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "edit_chore"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"chore": fence.id}
+    )
+    assert result["data_schema"]({})["unit"] == "once"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"name": "Fix fence", "frequency": 1, "unit": "months", "owner_mode": "fixed",
+         "people": ["person.taylor"], "next_due": "2026-12-27", "notes": ""},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert not fence.one_time
+    await hass.services.async_call(
+        DOMAIN, "complete_chore", {"chore": "Fix fence"}, blocking=True
+    )
+    assert lst.find("Fix fence").next_due == date(2027, 1, 27)

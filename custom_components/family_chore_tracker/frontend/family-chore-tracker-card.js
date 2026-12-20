@@ -24,7 +24,7 @@
  *   show_add: true           # an Add chore button that opens a form in the card
  */
 
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.2.0";
 
 // The newest Home Assistant connection any card has seen; the settings form
 // uses it to offer the list's members.
@@ -337,6 +337,7 @@ class ChoreTrackerCard extends HTMLElement {
     const draft = {
       name: "",
       area: areaName && areaName !== NO_AREA ? areaName : "",
+      repeats: "yes",
       frequency: 1,
       unit: "weeks",
       owner_mode: grownUps.length >= 2 ? "alternate" : grownUps.length === 1 ? "fixed" : "anyone",
@@ -384,6 +385,7 @@ class ChoreTrackerCard extends HTMLElement {
     const chosen = this._chosenPeople();
     const needsHelper = chosen.some((p) => needHelper.includes(p));
     const disabled = draft.saving ? " disabled" : "";
+    const oneTime = draft.repeats === "once";
 
     let whoFields = "";
     if (draft.owner_mode === "fixed") {
@@ -425,7 +427,16 @@ class ChoreTrackerCard extends HTMLElement {
             .join("")}</select>
         </label>
         <div class="repeat">
-          <label><span>Repeats every</span>
+          <label><span>Repeats</span>
+            <select data-field="repeats" data-redraw>
+              ${option("yes", "Repeats", !oneTime)}
+              ${option("once", "One time", oneTime)}
+            </select>
+          </label>
+          ${
+            oneTime
+              ? ""
+              : `<label><span>Every</span>
             <input data-field="frequency" type="number" min="1" max="365" value="${escapeHtml(draft.frequency)}">
           </label>
           <label><span>&nbsp;</span>
@@ -436,7 +447,8 @@ class ChoreTrackerCard extends HTMLElement {
             ]
               .map(([v, l]) => option(v, l, draft.unit === v))
               .join("")}</select>
-          </label>
+          </label>`
+          }
         </div>
         <label class="wide"><span>Who does it</span>
           <select data-field="owner_mode" data-redraw>
@@ -447,7 +459,7 @@ class ChoreTrackerCard extends HTMLElement {
         </label>
         ${whoFields}
         ${helperField}
-        <label><span>Next due</span>
+        <label><span>${oneTime ? "Due" : "Next due"}</span>
           <input data-field="next_due" type="date" value="${escapeHtml(draft.next_due)}">
         </label>
         <label class="wide"><span>Notes</span>
@@ -513,12 +525,12 @@ class ChoreTrackerCard extends HTMLElement {
     const chosen = this._chosenPeople();
     const frequency = Number(draft.frequency);
     if (!draft.name.trim()) return "Enter a name for the chore.";
-    if (!Number.isInteger(frequency) || frequency < 1 || frequency > 365)
-      return "Repeats every needs a whole number from 1 to 365.";
+    if (draft.repeats !== "once" && (!Number.isInteger(frequency) || frequency < 1 || frequency > 365))
+      return "Every needs a whole number from 1 to 365.";
     if (draft.owner_mode === "fixed" && chosen.length !== 1) return "Pick the person who does it.";
     if (draft.owner_mode === "alternate" && chosen.length < 2) return "Pick at least two people to take turns.";
     if (chosen.some((p) => needHelper.includes(p)) && !draft.helper) return "Choose a helper.";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.next_due)) return "Pick the next due date.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.next_due)) return "Pick the due date.";
     return "";
   }
 
@@ -538,8 +550,8 @@ class ChoreTrackerCard extends HTMLElement {
     }
     const data = {
       name: draft.name.trim(),
-      frequency: Number(draft.frequency),
-      unit: draft.unit,
+      frequency: draft.repeats === "once" ? 1 : Number(draft.frequency),
+      unit: draft.repeats === "once" ? "once" : draft.unit,
       owner_mode: draft.owner_mode,
       next_due: draft.next_due,
       notes: draft.notes.trim(),
@@ -599,6 +611,7 @@ class ChoreTrackerCard extends HTMLElement {
     if (config.show_person) {
       parts.push(chore.helper_name ? `${chore.owner_name} with ${chore.helper_name}` : chore.owner_name);
     }
+    if (chore.one_time) parts.push("One time");
     const when = dueText(chore);
     return `
       <div class="row ${escapeHtml(chore.status)}">
@@ -687,7 +700,7 @@ const STYLE = `
   .add-form label, .add-form .wide { display: flex; flex-direction: column; font-size: 0.8em;
     color: var(--secondary-text-color); }
   .add-form .wide { grid-column: 1 / -1; }
-  .add-form .repeat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .add-form .repeat { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .add-form input, .add-form select, .add-form textarea { margin-top: 3px; padding: 7px 6px; border-radius: 6px;
     font: inherit; font-size: 1.2em; border: 1px solid var(--divider-color);
     background: var(--card-background-color); color: var(--primary-text-color); box-sizing: border-box;

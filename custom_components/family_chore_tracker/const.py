@@ -25,7 +25,9 @@ OWNER_MODES: Final = [OWNER_FIXED, OWNER_ALTERNATE, OWNER_ANYONE]
 UNIT_DAYS: Final = "days"
 UNIT_WEEKS: Final = "weeks"
 UNIT_MONTHS: Final = "months"
-UNITS: Final = [UNIT_DAYS, UNIT_WEEKS, UNIT_MONTHS]
+# A one-time chore doesn't repeat: it leaves the list once it's done.
+UNIT_ONCE: Final = "once"
+UNITS: Final = [UNIT_DAYS, UNIT_WEEKS, UNIT_MONTHS, UNIT_ONCE]
 
 # Filters shared by the filter selects and the filtered to-do list.
 FILTER_AREA: Final = "area"

@@ -172,6 +172,28 @@ await new Promise((r) => setTimeout(r, 0));
 assert.equal(calls[0][2].owner_mode, "anyone");
 assert.ok(!("people" in calls[0][2]) && !("helper" in calls[0][2]));
 
+// One-time chore: no "Every" fields, unit "once", and the list marks it.
+calls.length = 0;
+const oc = window.document.createElement("family-chore-tracker-card");
+oc.setConfig({ show_filters: false }); oc.hass = hass;
+oc.shadowRoot.querySelector("button.add").dispatchEvent(new window.Event("click"));
+const of = (n) => oc.shadowRoot.querySelector(`.add-form [data-field="${n}"]`);
+assert.ok(of("frequency") && of("unit"));
+of("name").value = "Hang pictures"; of("name").dispatchEvent(new window.Event("input"));
+of("repeats").value = "once"; of("repeats").dispatchEvent(new window.Event("change"));
+assert.equal(of("frequency"), null);
+assert.equal(of("unit"), null);
+assert.equal(of("name").value, "Hang pictures", "typing kept after redraw");
+assert.match(oc.shadowRoot.querySelector(".add-form").textContent, /\bDue\b/);
+oc.shadowRoot.querySelector(".add-form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+await new Promise((r) => setTimeout(r, 0));
+assert.equal(calls[0][2].unit, "once");
+assert.equal(calls[0][2].frequency, 1);
+const onceState = { ...state, attributes: { ...state.attributes, chores: [{ ...chores[2], one_time: true }] } };
+const lc = window.document.createElement("family-chore-tracker-card");
+lc.setConfig({ show_filters: false }); lc.hass = { ...hass, states: { "sensor.chores_due": onceState } };
+assert.match(lc.shadowRoot.querySelector(".sub").textContent, /One time/);
+
 // Server error stays in the form.
 const failing = { ...hass, callService: async () => { throw new Error("There's already a chore with that name."); } };
 const ec = window.document.createElement("family-chore-tracker-card");

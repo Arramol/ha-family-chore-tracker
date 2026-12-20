@@ -57,7 +57,8 @@
         "data_description": {
           "people": "For one person's chore, pick just that person. To take turns, pick everyone who takes turns; the first one picked goes first.",
           "helper": "Needed when someone who needs a helper (such as a child) is picked. Shown only on their turns.",
-          "next_due": "Later due dates follow on from this date, whenever the chore is done. If a time is missed, only the most recent one is kept."
+          "next_due": "Later due dates follow on from this date, whenever the chore is done. If a time is missed, only the most recent one is kept. For a one-time chore, this is when it's due.",
+          "unit": "Pick One time for a chore that doesn't repeat. It leaves the list once it's done, and Repeats every is ignored."
         }
       },
       "edit_chore": {
@@ -83,8 +84,9 @@
         "data_description": {
           "people": "For one person's chore, pick just that person. To take turns, pick everyone who takes turns; the first one picked goes first.",
           "helper": "Needed when someone who needs a helper (such as a child) is picked. Shown only on their turns.",
-          "next_due": "Later due dates follow on from this date, whenever the chore is done. If a time is missed, only the most recent one is kept.",
-          "turn": "Only used when the chore takes turns."
+          "next_due": "Later due dates follow on from this date, whenever the chore is done. If a time is missed, only the most recent one is kept. For a one-time chore, this is when it's due.",
+          "turn": "Only used when the chore takes turns.",
+          "unit": "Pick One time for a chore that doesn't repeat. It leaves the list once it's done, and Repeats every is ignored."
         }
       },
       "remove_chores": {
@@ -134,7 +136,8 @@
       "options": {
         "days": "Days",
         "weeks": "Weeks",
-        "months": "Months"
+        "months": "Months",
+        "once": "One time (doesn't repeat)"
       }
     },
     "owner_mode": {
@@ -237,7 +240,7 @@
     },
     "add_chore": {
       "name": "Add chore",
-      "description": "Adds a repeating chore.",
+      "description": "Adds a chore that repeats, or a one-time chore.",
       "fields": {
         "name": {
           "name": "Name",
@@ -249,11 +252,11 @@
         },
         "frequency": {
           "name": "Repeats every",
-          "description": "How many units between times."
+          "description": "How many units between times. Ignored for a one-time chore."
         },
         "unit": {
           "name": "Unit",
-          "description": "Days, weeks or months."
+          "description": "Days, weeks or months, or once for a one-time chore that leaves the list when it's done."
         },
         "owner_mode": {
           "name": "Who does it",
@@ -269,7 +272,7 @@
         },
         "next_due": {
           "name": "Next due",
-          "description": "When it's first due. Defaults to today."
+          "description": "When it's first due, or when a one-time chore is due. Defaults to today."
         },
         "notes": {
           "name": "Notes",

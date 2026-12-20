@@ -4,13 +4,14 @@
 [![Open your Home Assistant instance and open this repository in the Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Arramol&repository=ha-family-chore-tracker&category=integration)
 <!-- ha-marketplace:exclude-end -->
 
-Shared, repeating household chores in Home Assistant, with dashboard cards you can check chores off in.
+Shared household chores in Home Assistant, repeating or one time, with dashboard cards you can check chores off in.
 
 - **One list** of all chores, as a Home Assistant to-do list (`todo.chores`).
 - Each chore has an **area** (from your Home Assistant areas) and **who does it**: always one person, taking turns, or anyone.
 - **Members** are the people in Home Assistant, plus anyone else you add by name, such as a child without a Home Assistant account.
 - Members can be marked as **needing a helper**. A chore given to them names a helper, who shows on their turns.
 - Each chore repeats every so many **days, weeks or months**, and remembers when it was last done and by whom.
+- A chore can also be **one time**: it stays on the list until it's done, then leaves the list. It keeps its due date (it doesn't move on when the date passes), and the completed event still says who did it.
 - Checking a chore off records who did it (the person linked to the signed-in user), passes the turn on, and moves the due date to the chore's next time. The chore then shows as unchecked again with its new date.
 - Due dates keep to the chore's schedule. The next due date counts from the previous due date, not the day it was done: a weekly chore due Monday and done Wednesday is next due the following Monday.
 - Only the most recent time of a chore is kept. If a chore isn't done before its next time arrives, it moves to that time instead of piling up, and it stays the same person's turn, since nobody did it. Monthly chores on the 29th to 31st keep their day where the month has it (the 31st, then February 28, then March 31).
@@ -58,9 +59,9 @@ Requires Home Assistant 2026.2 or newer. The integration's icon shows in Home As
 
 - **From a Family Chore Tracker card**: press **Add chore** on the card (see below).
 - **From the integration's settings**: **Settings > Devices & services > Family Chore Tracker**, then **Configure** (the gear). The menu has **Add a chore**, **Edit a chore**, **Remove chores** and **Members and reminders**.
-- **From a to-do list card** (quickest): type a chore into a to-do list card. On `todo.chores` it repeats weekly, and the members who don't need a helper take turns. On `todo.chores_filtered` it also takes the area and person from the current filters. Change the rest under **Edit a chore**.
+- **From a to-do list card** (quickest): type a chore into a to-do list card. On `todo.chores` it repeats weekly (the to-do list has no repeat setting, so make it one time under **Edit a chore** or add it from a card instead), and the members who don't need a helper take turns. On `todo.chores_filtered` it also takes the area and person from the current filters. Change the rest under **Edit a chore**.
 
-Every way of adding a chore covers the area, how often it repeats, who does it, whose turn is first, the helper, the next due date and notes. From the to-do list you can also rename a chore, change its due date, add notes (the first line of the description is filled in for you; write notes below it) and delete it.
+Every way of adding a chore covers the area, how often it repeats (or one time), who does it, whose turn is first, the helper, the next due date and notes. From the to-do list you can also rename a chore, change its due date, add notes (the first line of the description is filled in for you; write notes below it) and delete it.
 
 ## Dashboard cards
 
@@ -120,9 +121,9 @@ The examples use the people `person.jordan` and `person.taylor`, a child named S
 
 ### Events
 
-`family_chore_tracker_chore_due` fires once a day at the reminder time (08:00 unless changed in **Members and reminders**), once for every chore that is due or overdue. `days_overdue` counts from the chore's most recent time. Data: `chore`, `chore_id`, `area`, `area_name`, `owner`, `owner_name`, `owner_person`, `helper`, `helper_name`, `helper_person`, `due`, `days_overdue`, `status`, `frequency`, `last_done`, `last_done_by`.
+`family_chore_tracker_chore_due` fires once a day at the reminder time (08:00 unless changed in **Members and reminders**), once for every chore that is due or overdue. `days_overdue` counts from the chore's most recent time. Data: `chore`, `chore_id`, `area`, `area_name`, `owner`, `owner_name`, `owner_person`, `helper`, `helper_name`, `helper_person`, `due`, `days_overdue`, `status`, `frequency` (such as "every 2 weeks" or "one time"), `one_time`, `last_done`, `last_done_by`.
 
-`family_chore_tracker_chore_completed` fires whenever a chore is done. Data: `chore`, `chore_id`, `area`, `area_name`, `completed_by`, `completed_by_name`, `was_owner`, `was_helper`, `next_owner`, `next_owner_name`, `next_owner_person`, `next_helper`, `next_helper_name`, `next_helper_person`, `next_due`, `alternates`.
+`family_chore_tracker_chore_completed` fires whenever a chore is done. Data: `chore`, `chore_id`, `area`, `area_name`, `completed_by`, `completed_by_name`, `was_owner`, `was_helper`, `next_owner`, `next_owner_name`, `next_owner_person`, `next_helper`, `next_helper_name`, `next_helper_person`, `next_due`, `one_time`, `alternates`. For a one-time chore, `one_time` is true, the chore has left the list, and `next_due`, `next_owner` and the other `next_...` fields are empty.
 
 `owner`, `helper` and similar fields are member keys: a person entity id (`person.jordan`) or a lowercase name (`sam`). The `..._person` fields are always a person entity id or empty, which is handy for picking whose phone to notify.
 
@@ -142,12 +143,14 @@ data:
   name: Tidy room
   area: Kids' Room
   frequency: 1
-  unit: weeks             # days, weeks or months
+  unit: weeks             # days, weeks or months, or once for a one-time chore
   owner_mode: fixed       # fixed, alternate or anyone
   people: [Sam]
   helper: Taylor
   next_due: "2026-12-21"
 ```
+
+For a one-time chore, set `unit: once` and leave out `frequency`. Without `next_due` it's due today.
 
 The usual to-do actions work too: `todo.update_item` with `status: completed` completes a chore, and `todo.get_items` lists them.
 

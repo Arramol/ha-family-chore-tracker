@@ -18,6 +18,7 @@ from .const import (
     OWNER_MODES,
     UNIT_DAYS,
     UNIT_MONTHS,
+    UNIT_ONCE,
     UNIT_WEEKS,
     UNITS,
 )
@@ -33,6 +34,8 @@ def add_interval(start: date, amount: int, unit: str) -> date:
         return start + timedelta(days=amount)
     if unit == UNIT_WEEKS:
         return start + timedelta(weeks=amount)
+    if unit == UNIT_ONCE:
+        return start
     if unit == UNIT_MONTHS:
         month_index = start.month - 1 + amount
         year = start.year + month_index // 12
@@ -43,7 +46,9 @@ def add_interval(start: date, amount: int, unit: str) -> date:
 
 
 def describe_frequency(amount: int, unit: str) -> str:
-    """Return a short English phrase such as 'every 2 weeks'."""
+    """Return a short English phrase such as 'every 2 weeks' or 'one time'."""
+    if unit == UNIT_ONCE:
+        return "one time"
     singular = unit.rstrip("s")
     if amount == 1:
         return f"every {singular}"
@@ -78,7 +83,7 @@ def validate_owner(
 
 @dataclass
 class Chore:
-    """One repeating chore."""
+    """One chore: repeating, or one time (`unit` is "once")."""
 
     name: str
     frequency: int = 1
@@ -115,6 +120,11 @@ class Chore:
         if self.anchor is None:
             self.restart_schedule(self.next_due)
 
+    @property
+    def one_time(self) -> bool:
+        """Return True for a chore that doesn't repeat."""
+        return self.unit == UNIT_ONCE
+
     def occurrence(self, step: int) -> date:
         """Return the date of the chore's `step`th time after its anchor."""
         assert self.anchor is not None
@@ -133,6 +143,8 @@ class Chore:
         time instead of piling up. Whose turn it is stays the same, since
         nobody did it. Returns how many times were dropped.
         """
+        if self.one_time:
+            return 0  # it has no later time: it stays due until it's done
         dropped = 0
         while self.occurrence(self.step + 1) <= today:
             self.step += 1
@@ -192,7 +204,14 @@ class Chore:
         For an alternating chore, the turn passes to the person after whoever
         did it. So if Jordan does a chore on Taylor's turn, the next turn is
         Taylor's again; if no one is named, it passes to the next person.
+
+        A one-time chore only records who did it and when; the chore list
+        then removes it.
         """
+        if self.one_time:
+            self.last_done = on
+            self.last_done_by = by
+            return
         self.roll_forward(on)
         self.last_done = on
         self.last_done_by = by

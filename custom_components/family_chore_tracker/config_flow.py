@@ -226,7 +226,8 @@ def _chore_schema(
 def _chore_changes(user_input: dict[str, Any]) -> dict[str, Any]:
     """Turn the chore form into arguments for the chore list."""
     return {
-        "frequency": int(user_input[ATTR_FREQUENCY]),
+        # A one-time chore ignores "Repeats every".
+        "frequency": int(user_input.get(ATTR_FREQUENCY) or 1),
         "unit": user_input[ATTR_UNIT],
         "owner_mode": user_input[ATTR_OWNER_MODE],
         "people": user_input.get(ATTR_PEOPLE, []),

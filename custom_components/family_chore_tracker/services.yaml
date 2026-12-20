@@ -39,6 +39,7 @@ add_chore:
             - days
             - weeks
             - months
+            - once
     owner_mode:
       selector:
         select:

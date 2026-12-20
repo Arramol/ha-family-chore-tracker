@@ -92,3 +92,23 @@ def test_old_saved_chores_start_a_schedule():
     c.complete(date(2026, 12, 11))
     again = Chore.from_dict(c.as_dict())
     assert again == c and again.next_due == date(2026, 12, 24)
+
+
+def test_one_time_chore():
+    c = Chore(name="Return library books", unit="once", owner_mode="fixed",
+              people=["person.jordan"], next_due=date(2026, 12, 10))
+    assert c.one_time
+    # It has no later time: it stays overdue instead of moving on.
+    assert c.roll_forward(date(2027, 3, 1)) == 0
+    assert c.next_due == date(2026, 12, 10) and c.status(date(2026, 12, 19)) == "overdue"
+    c.complete(date(2026, 12, 19), by="person.taylor")
+    assert c.last_done == date(2026, 12, 19) and c.last_done_by == "person.taylor"
+    assert Chore.from_dict(c.as_dict()) == c
+
+
+def test_old_chores_still_load():
+    # A chore saved by version 1.1 (no one-time setting) still repeats.
+    stored = {"id": "abc", "name": "Mop", "frequency": 2, "unit": "weeks",
+              "next_due": "2026-12-19", "anchor": "2026-12-05", "step": 1}
+    c = Chore.from_dict(stored)
+    assert not c.one_time and c.next_due == date(2026, 12, 19)

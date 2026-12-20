@@ -58,10 +58,11 @@ def _as_date(value: date | datetime | None) -> date | None:
 class ChoreTodoListEntity(ChoreListEntity, TodoListEntity):
     """The chore list, either whole or narrowed by the three filter selects.
 
-    Every chore stays on the list. Checking one off records who did it,
-    passes the turn on, and moves its due date forward; it then shows as
-    unchecked again with the new date. The state is how many of the shown
-    chores are due today or overdue.
+    A repeating chore stays on the list. Checking one off records who did
+    it, passes the turn on, and moves its due date forward; it then shows as
+    unchecked again with the new date. A one-time chore leaves the list once
+    it's checked off. The state is how many of the shown chores are due today
+    or overdue.
     """
 
     _attr_supported_features = (

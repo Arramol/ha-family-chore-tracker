@@ -285,7 +285,11 @@ class ChoreList:
         if not text:
             return ""
         first, _, rest = text.partition("\n")
-        if first.strip() == self.header(chore) or " · every " in first:
+        if (
+            first.strip() == self.header(chore)
+            or " · every " in first
+            or " · one time" in first
+        ):
             return rest.strip()
         return text.strip()
 
@@ -308,6 +312,7 @@ class ChoreList:
             "helper_person": self.member_person(helper),
             "owner_mode": chore.owner_mode,
             "frequency": describe_frequency(chore.frequency, chore.unit),
+            "one_time": chore.one_time,
             "last_done": chore.last_done.isoformat() if chore.last_done else None,
             "last_done_by": self.member_name(chore.last_done_by),
         }
@@ -462,13 +467,24 @@ class ChoreList:
     async def async_complete_chore(
         self, chore_id: str, by: str | None = None, on: date | None = None
     ) -> Chore:
-        """Mark a chore done, pass the turn on, and fire an event."""
+        """Mark a chore done, pass the turn on, and fire an event.
+
+        A one-time chore is removed instead; the event still says who did it.
+        """
         chore = self.chores[chore_id]
         was_owner = chore.owner
         helped_by = self.helper_of(chore)
         chore.complete(on or self.today(), by)
+        if chore.one_time:
+            self.chores.pop(chore.id, None)
         await self._async_save()
-        next_helper = self.helper_of(chore)
+        if chore.one_time:
+            next_owner = next_helper = None
+            next_due = None
+        else:
+            next_owner = chore.owner
+            next_helper = self.helper_of(chore)
+            next_due = chore.next_due.isoformat()
         self.hass.bus.async_fire(
             EVENT_CHORE_COMPLETED,
             {
@@ -481,14 +497,17 @@ class ChoreList:
                 "completed_by_name": self.member_name(by),
                 "was_owner": was_owner,
                 "was_helper": helped_by,
-                "next_owner": chore.owner,
-                "next_owner_name": self.member_name(chore.owner) or ANYONE,
-                "next_owner_person": self.member_person(chore.owner),
+                "next_owner": next_owner,
+                "next_owner_name": (
+                    None if chore.one_time else self.member_name(next_owner) or ANYONE
+                ),
+                "next_owner_person": self.member_person(next_owner),
                 "next_helper": next_helper,
                 "next_helper_name": self.member_name(next_helper),
                 "next_helper_person": self.member_person(next_helper),
-                "next_due": chore.next_due.isoformat(),
-                "alternates": chore.owner_mode == OWNER_ALTERNATE,
+                "next_due": next_due,
+                "one_time": chore.one_time,
+                "alternates": chore.owner_mode == OWNER_ALTERNATE and not chore.one_time,
             },
         )
         return chore
