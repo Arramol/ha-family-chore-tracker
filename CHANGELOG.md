@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.4
+
+- Fixed: a card given a fixed height in a sections dashboard could still grow past it. The card now measures the space it's given, sizes its chore list to fit under the title and filters, and cuts off anything past the edge, whatever the theme does to the card's frame.
+- If a browser still has an older copy of the card loaded after an update, the new copy now takes over instead of being ignored.
+- The card's settings show its version, under **Title**.
+
+## 1.2.2
+
+- Fixed: a card given a fixed height in a sections dashboard could still grow past it. The card now takes its height from its place in the section, so the chores scroll inside it. Cards with the default **auto** height still grow to fit.
+
 ## 1.2.1
 
 - The cards now keep to the size set in a sections dashboard's **Layout** settings: with a fixed height, the chores and the Add chore form scroll inside the card. With the default **auto** height the card still grows to fit.

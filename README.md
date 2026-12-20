@@ -103,7 +103,7 @@ With `show_filters: true`, the card shows Due, Person and Area dropdowns. Changi
 
 If a chore is checked off by mistake, fix it under **Configure > Edit a chore** (change **Whose turn it is now** and **Next due**). Changing **Next due** or how often a chore repeats starts its schedule over from the new due date.
 
-If the card doesn't show after an update, refresh the page or close and reopen the phone app. If you added the card as a resource by hand before version 1.2.1, you can leave it: the integration takes it over and keeps its version up to date, so it isn't loaded twice.
+If the card doesn't show or still looks the same after an update, refresh the page or close and reopen the phone app. In the Android companion app, use **Settings > Companion app > Troubleshooting > Reset frontend cache**, and if that isn't enough, also clear the app's own cache in Android's settings (**Apps > Home Assistant > Storage > Clear cache**). The card's version shows under **Title** in its settings, so you can check which version is loaded. If you added the card as a resource by hand before version 1.2.1, you can leave it: the integration takes it over and keeps its version up to date, so it isn't loaded twice.
 
 ### Filtering with built-in cards only
 

@@ -24,7 +24,7 @@
  *   show_add: true           # an Add chore button that opens a form in the card
  */
 
-const CARD_VERSION = "1.2.1";
+const CARD_VERSION = "1.2.4";
 
 // The newest Home Assistant connection any card has seen; the settings form
 // uses it to offer the list's members.
@@ -100,6 +100,8 @@ function dueText(chore) {
 }
 
 class ChoreTrackerCard extends HTMLElement {
+  static cardVersion = CARD_VERSION;
+
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -186,6 +188,7 @@ class ChoreTrackerCard extends HTMLElement {
       computeHelper: (field) =>
         ({
           entity: "Leave empty to find it automatically.",
+          title: `Card version ${CARD_VERSION}`,
           person: "Leave empty for everyone.",
           area: "Leave empty for all areas.",
           show_filters: "Lets you change this card's filters on the dashboard. Remembered on each device.",
@@ -216,9 +219,83 @@ class ChoreTrackerCard extends HTMLElement {
     this._render();
   }
 
+  connectedCallback() {
+    this._fitToCell();
+  }
+
+  disconnectedCallback() {
+    this._watchCell(null);
+  }
+
+  /**
+   * In a sections dashboard, a card given a fixed height sits in a grid cell
+   * of that height (a div with the class "fit-rows"). Home Assistant's
+   * wrappers between that cell and the card don't pass the height on, so
+   * measure the cell and give the card the same height; its chores then
+   * scroll inside it. With an auto height there's no fixed cell, and the
+   * card grows to fit.
+   */
+  _findCell() {
+    let node = this;
+    for (let i = 0; i < 8 && node; i++) {
+      node = node.parentElement || node.parentNode?.host || null;
+      if (node?.tagName === "DIV" && node.classList.contains("card")) return node;
+    }
+    return null;
+  }
+
+  _fitToCell() {
+    const cell = this.isConnected ? this._findCell() : null;
+    if (cell !== this._cell) this._watchCell(cell);
+    const height = cell?.classList.contains("fit-rows") ? cell.clientHeight : 0;
+    this._cellHeight = height;
+    const wanted = height ? `${height}px` : "";
+    if (this.style.height !== wanted) this.style.height = wanted;
+    // Anything that still doesn't fit is cut off at the cell's edge.
+    const overflow = height ? "hidden" : "";
+    if (this.style.overflow !== overflow) this.style.overflow = overflow;
+    this._sizeBody();
+  }
+
+  /**
+   * Give the chore list (and the Add chore form) the room left in the cell
+   * under the title and filters, so it scrolls even if a theme changes how
+   * tall the card's frame is.
+   */
+  _sizeBody() {
+    const body = this.shadowRoot?.querySelector(".body");
+    if (!body) return;
+    let wanted = "";
+    if (this._cellHeight) {
+      const top = body.getBoundingClientRect().top - this.getBoundingClientRect().top;
+      const card = this.shadowRoot.querySelector("ha-card");
+      const bottom = card ? parseFloat(getComputedStyle(card).paddingBottom) || 0 : 0;
+      wanted = `${Math.max(48, Math.floor(this._cellHeight - top - bottom))}px`;
+    }
+    if (body.style.maxHeight !== wanted) body.style.maxHeight = wanted;
+  }
+
+  _watchCell(cell) {
+    this._cellResize?.disconnect();
+    this._cellChange?.disconnect();
+    this._cellResize = this._cellChange = null;
+    this._cell = cell;
+    if (!cell) return;
+    if (typeof ResizeObserver !== "undefined") {
+      this._cellResize = new ResizeObserver(() => this._fitToCell());
+      this._cellResize.observe(cell);
+    }
+    if (typeof MutationObserver !== "undefined") {
+      // The cell's class changes when its height is switched to or from auto.
+      this._cellChange = new MutationObserver(() => this._fitToCell());
+      this._cellChange.observe(cell, { attributes: true, attributeFilter: ["class", "style"] });
+    }
+  }
+
   set hass(hass) {
     this._hass = hass;
     latestHass = hass;
+    this._fitToCell();
     const state = this._config ? hass.states[this._entityId()] : undefined;
     if (state !== this._lastState) {
       this._lastState = state;
@@ -319,6 +396,7 @@ class ChoreTrackerCard extends HTMLElement {
     this.shadowRoot.querySelector("button.add")?.addEventListener("click", () => this._openForm());
     this._renderForm();
     this._renderList();
+    this._sizeBody();
     const body = this.shadowRoot.querySelector(".body");
     if (body && scrollTop) body.scrollTop = scrollTop;
   }
@@ -688,7 +766,13 @@ class ChoreTrackerCard extends HTMLElement {
 
 const STYLE = `
 <style>
-  :host { display: block; height: 100%; }
+  /* In a sections dashboard, a card given a fixed height sits in a cell
+     with --row-size rows. Size the card from that directly, as the cell's
+     height doesn't reach the card through the wrappers around it. With an
+     auto height, --row-size isn't set, the calc is invalid, and the height
+     falls back to auto: the card grows to fit its chores. */
+  :host { display: block; height: calc(var(--row-size) * (var(--row-height, 56px) + var(--row-gap, 8px))
+    - var(--row-gap, 8px)); }
   ha-card { padding: 12px 0 8px; height: 100%; box-sizing: border-box; display: flex;
     flex-direction: column; overflow: hidden; }
   .header, .filters { flex: none; }
@@ -826,9 +910,31 @@ const CARDS = [
   ],
 ];
 
+/**
+ * If an older copy of this file already defined the cards (for example from a
+ * page or resource the browser kept from before an update), the names can't be
+ * defined again. Give the existing cards this version's code instead, so the
+ * dashboard doesn't keep running the old one until the page is reloaded.
+ */
+function takeOver(oldClass, newClass) {
+  for (const [target, source, skip] of [
+    [oldClass.prototype, newClass.prototype, ["constructor"]],
+    [oldClass, newClass, ["length", "name", "prototype"]],
+  ]) {
+    for (const key of Object.getOwnPropertyNames(source)) {
+      if (skip.includes(key)) continue;
+      Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key));
+    }
+  }
+}
+
 window.customCards = window.customCards || [];
 for (const [type, cardClass, name, description] of CARDS) {
-  if (customElements.get(type)) continue;
+  const existing = customElements.get(type);
+  if (existing) {
+    if (existing !== cardClass && existing.cardVersion !== CARD_VERSION) takeOver(existing, cardClass);
+    continue;
+  }
   customElements.define(type, cardClass);
   window.customCards.push({ type, name, description, preview: true });
 }

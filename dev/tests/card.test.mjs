@@ -121,6 +121,40 @@ assert.ok(card5.getGridOptions().min_rows >= 1);
 assert.ok(card5.shadowRoot.querySelector("ha-card > .body > .list"), "list inside the scrolling body");
 assert.match(card5.shadowRoot.querySelector("style").textContent, /\.body \{[^}]*overflow-y: auto/);
 assert.match(card5.shadowRoot.querySelector("style").textContent, /ha-card \{[^}]*height: 100%/);
+// In a fixed-height grid cell, the card takes the cell's height.
+const cell = window.document.createElement("div");
+cell.className = "card fit-rows";
+Object.defineProperty(cell, "clientHeight", { value: 312 });
+const wrapper = window.document.createElement("hui-card");
+cell.appendChild(wrapper);
+window.document.body.appendChild(cell);
+const fitted = window.document.createElement("family-chore-tracker-card");
+fitted.setConfig({});
+wrapper.appendChild(fitted);
+fitted.hass = hass;
+assert.equal(fitted.style.height, "312px");
+assert.equal(fitted.style.overflow, "hidden");
+assert.match(fitted.shadowRoot.querySelector(".body").style.maxHeight, /^\d+px$/);
+// Switched back to auto height: the card grows to fit again.
+cell.className = "card";
+await new Promise((r) => setTimeout(r, 0));
+assert.equal(fitted.style.height, "");
+assert.equal(fitted.style.overflow, "");
+assert.equal(fitted.shadowRoot.querySelector(".body").style.maxHeight, "");
+cell.remove();
+assert.equal(fitted._cell, null);
+// The version shows in the card's settings form.
+const helper = window.customElements.get("family-chore-tracker-card").getConfigForm().computeHelper({ name: "title" });
+assert.match(helper, /Card version \d+\.\d+\.\d+/);
+// A newer copy of the file takes over cards an older copy already defined.
+const newer = src.replace(/const CARD_VERSION = "[^"]+";/, 'const CARD_VERSION = "9.9.9";');
+window.eval(`(function () {${newer}\n})()`);
+assert.equal(window.customElements.get("family-chore-tracker-card").cardVersion, "9.9.9");
+assert.match(window.customElements.get("family-chore-tracker-card").getConfigForm().computeHelper({ name: "title" }), /9\.9\.9/);
+assert.equal(window.customCards.filter((c) => c.type === "family-chore-tracker-card").length, 1);
+
+// A fixed height in a sections dashboard comes from the cell's --row-size.
+assert.match(card5.shadowRoot.querySelector("style").textContent, /:host \{[^}]*height: calc\(var\(--row-size\)/);
 
 // ----- Add chore form -----
 calls.length = 0;
