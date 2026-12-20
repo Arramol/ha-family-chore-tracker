@@ -1,0 +1,95 @@
+# Family Chore Tracker dashboard view.
+# In Home Assistant: open a dashboard, choose Edit dashboard, then the
+# three dots menu > Raw configuration editor, and paste this as one more
+# entry under `views:`. Or add one card at a time with "Add card" > "Manual".
+
+title: Chores
+path: chores
+icon: mdi:broom
+type: sections
+max_columns: 3
+sections:
+  # 1. Family Chore Tracker cards. Each card keeps its own filters.
+  #    due: all, overdue, today, week, month, or a number of days ahead.
+  #    person: a member's name, "me" for whoever is looking, or Anyone.
+  #    area: an area's name, or "No area".
+  #    show_filters adds dropdowns that change only that card, remembered on
+  #    each device; Reset puts the card back to its settings.
+  - type: grid
+    cards:
+      - type: custom:family-chore-tracker-my-chores-card
+        title: My chores today
+        person: me
+        due: today
+      - type: custom:family-chore-tracker-area-card
+        title: Kitchen this week
+        area: Kitchen
+        due: week
+        show_filters: false
+      - type: custom:family-chore-tracker-person-card
+        title: Sam's chores
+        person: Sam
+        due: week
+        include_anyone: false
+        show_filters: false
+
+  - type: grid
+    cards:
+      - type: custom:family-chore-tracker-card
+        title: All chores
+        due: all
+
+  # 2. Built-in cards only: pick shared filters, then check off chores on the
+  #    filtered list. The filters are shared: everyone sees the same choice.
+  - type: grid
+    cards:
+      - type: heading
+        heading: Chores
+      - type: tile
+        entity: select.chores_due_filter
+        name: Due
+        features:
+          - type: select-options
+      - type: tile
+        entity: select.chores_person_filter
+        name: Person
+        features:
+          - type: select-options
+      - type: tile
+        entity: select.chores_area_filter
+        name: Area
+        features:
+          - type: select-options
+      - type: todo-list
+        entity: todo.chores_filtered
+
+  # 3. The shared filters as a table with area, whose turn and helper.
+  - type: grid
+    cards:
+      - type: heading
+        heading: Filtered chores
+      - type: markdown
+        content: |
+          {%- set rows = (state_attr('sensor.chores_due', 'chores') or []) | selectattr('shown') | list %}
+          {%- if rows %}
+          | Chore | Area | Whose turn | Due |
+          |:--|:--|:--|:--|
+          {%- for c in rows %}
+          {%- set who = c.owner_name ~ (' (' ~ c.helper_name ~ ' helping)' if c.helper_name else '') %}
+          {%- set when = '<font color="red">' ~ (-c.days_until_due) ~ 'd overdue</font>' if c.status == 'overdue' else ('today' if c.status == 'due' else as_datetime(c.due).strftime('%a %b %-d')) %}
+          | {{ c.name }} | {{ c.area_name }} | {{ who }} | {{ when }} |
+          {%- endfor %}
+          {%- else %}
+          Nothing matches these filters.
+          {%- endif %}
+
+  # 4. The whole list (built-in card), for adding and editing chores.
+  - type: grid
+    cards:
+      - type: heading
+        heading: All chores
+      - type: tile
+        entity: sensor.chores_due
+        name: Due now
+      - type: todo-list
+        entity: todo.chores

@@ -1,0 +1,164 @@
+# Family Chore Tracker for Home Assistant
+
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open this repository in the Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Arramol&repository=ha-family-chore-tracker&category=integration)
+<!-- ha-marketplace:exclude-end -->
+
+Shared, repeating household chores in Home Assistant, with dashboard cards you can check chores off in.
+
+- **One list** of all chores, as a Home Assistant to-do list (`todo.chores`).
+- Each chore has an **area** (from your Home Assistant areas) and **who does it**: always one person, taking turns, or anyone.
+- **Members** are the people in Home Assistant, plus anyone else you add by name, such as a child without a Home Assistant account.
+- Members can be marked as **needing a helper**. A chore given to them names a helper, who shows on their turns.
+- Each chore repeats every so many **days, weeks or months**, and remembers when it was last done and by whom.
+- Checking a chore off records who did it (the person linked to the signed-in user), passes the turn on, and moves the due date to the chore's next time. The chore then shows as unchecked again with its new date.
+- Due dates keep to the chore's schedule. The next due date counts from the previous due date, not the day it was done: a weekly chore due Monday and done Wednesday is next due the following Monday.
+- Only the most recent time of a chore is kept. If a chore isn't done before its next time arrives, it moves to that time instead of piling up, and it stays the same person's turn, since nobody did it. Monthly chores on the 29th to 31st keep their day where the month has it (the 31st, then February 28, then March 31).
+- For a turn-taking chore, the next turn goes to the member after whoever did it. If Jordan does a chore on Taylor's turn, it's still Taylor's turn next time.
+- **Dashboard cards** with their own filters for due date, person and area, and an **Add chore** button. They show up in the dashboard's **Add card** menu.
+- Actions and events for reminders and other automations.
+
+Chores are kept in Home Assistant's own storage, so they're included in backups.
+
+<!-- ha-marketplace:exclude-start -->
+## Installation
+
+### From the Marketplace or HACS
+
+1. Use the button above. It opens this repository in the Marketplace of your Home Assistant (2026.11 and newer) or in HACS (older versions). Until Family Chore Tracker is in the catalog, it offers to add the repository first.
+2. Install **Family Chore Tracker**.
+3. Restart Home Assistant if you're asked to.
+
+### By hand
+
+1. Copy `custom_components/family_chore_tracker` from this repository into the `custom_components` folder of your Home Assistant configuration folder, so that you have `custom_components/family_chore_tracker/manifest.json`.
+2. Restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
+
+### Set up
+
+1. **Settings > Devices & services > Add integration**, search for **Family Chore Tracker**.
+2. Name the list (`Chores` is the default) and pick the people in Home Assistant who do chores. Under **Other members**, type the names of anyone else who does chores but has no Home Assistant account.
+3. Next, pick the members who need a helper, if any.
+
+Requires Home Assistant 2026.2 or newer. The integration's icon shows in Home Assistant 2026.3 and newer.
+
+## What you get
+
+| Entity | What it is |
+|:--|:--|
+| `todo.chores` | Every chore. Its state is how many are due today or overdue. |
+| `todo.chores_filtered` | Only the chores that match the three filter selects below. |
+| `select.chores_area_filter` | All areas, one area, or No area. |
+| `select.chores_person_filter` | Everyone, one member, or Anyone. A member's filter includes chores they're helping with. |
+| `select.chores_due_filter` | Any time, Overdue, Due today or overdue, Due within a week, Due within a month. |
+| `sensor.chores_due` | How many chores are due, with every chore (area, whose turn, helper, due date), the members and the areas in its attributes. The dashboard cards read this. |
+
+## Add chores
+
+- **From a Family Chore Tracker card**: press **Add chore** on the card (see below).
+- **From the integration's settings**: **Settings > Devices & services > Family Chore Tracker**, then **Configure** (the gear). The menu has **Add a chore**, **Edit a chore**, **Remove chores** and **Members and reminders**.
+- **From a to-do list card** (quickest): type a chore into a to-do list card. On `todo.chores` it repeats weekly, and the members who don't need a helper take turns. On `todo.chores_filtered` it also takes the area and person from the current filters. Change the rest under **Edit a chore**.
+
+Every way of adding a chore covers the area, how often it repeats, who does it, whose turn is first, the helper, the next due date and notes. From the to-do list you can also rename a chore, change its due date, add notes (the first line of the description is filled in for you; write notes below it) and delete it.
+
+## Dashboard cards
+
+The integration comes with its own dashboard cards: lists of chores you can check off, where **each card has its own filters** for due date, person and area. The cards load on every dashboard by themselves, so you don't need to add a dashboard resource.
+
+Edit a dashboard, choose **Add card**, and search for **Chores**. Five ready-made cards show up, each with a live preview:
+
+| In Add card | Starts as |
+|:--|:--|
+| Chores: my chores today | Whoever is looking: due today or overdue, plus chores anyone can do |
+| Chores: due this week | Everyone's chores due in the next 7 days, with filter dropdowns |
+| Chores: one area | One area's chores this week (starts with an area that has chores) |
+| Chores: one person | One person's chores this week, including ones they help with |
+| Chores: all chores | Every chore, with filter dropdowns |
+
+Pick one, and its settings form opens: Title, Due, Person (a dropdown of the members, "Me", or "Chores anyone can do"), Area, and switches for the filter dropdowns, the Add chore button and what each row shows. All five use the same settings, so any of them can be changed into any other.
+
+In YAML:
+
+```yaml
+type: custom:family-chore-tracker-card
+title: My chores today
+person: me          # a member's name, "me" for whoever is looking, or Anyone; leave out for everyone
+due: today          # all, overdue, today, week, month, or a number of days ahead
+area: Kitchen       # an area's name or id, or "No area"; leave out for all areas
+include_anyone: true    # with a person, also show chores anyone can do
+show_filters: true      # dropdowns that change only this card, remembered on each device
+show_area: true
+show_person: true
+show_add: true          # the Add chore button
+```
+
+With `show_filters: true`, the card shows Due, Person and Area dropdowns. Changing them changes only that card, and each device remembers its own choice. **Reset** puts the card back to its settings.
+
+**Add chore** opens a form in the card with every chore setting. It starts from the card's own filters: on a Kitchen card the area is Kitchen, and on a card for one person the chore is theirs. If that person needs a helper, the signed-in user is picked as the helper when they can help.
+
+If a chore is checked off by mistake, fix it under **Configure > Edit a chore** (change **Whose turn it is now** and **Next due**). Changing **Next due** or how often a chore repeats starts its schedule over from the new due date.
+
+If the card doesn't show after an update, refresh the page or close and reopen the phone app. If it never loads, add it as a resource by hand: turn on **Advanced mode** in your user profile, then **Settings > Dashboards**, three dots menu > **Resources** > **Add resource**, URL `/family_chore_tracker/family-chore-tracker-card.js`, type **JavaScript module**.
+
+### Filtering with built-in cards only
+
+- **To-do list card with shared filters.** Show `todo.chores_filtered` with the three filter selects above it. These filters are shared by everyone and every screen.
+- **Markdown cards** can show chores from the `chores` attribute of `sensor.chores_due`, but you can't check chores off in them.
+
+`examples/dashboard.yaml` is a whole dashboard view with Family Chore Tracker cards and the built-in versions.
+
+## Automations
+
+`examples/automations.yaml` has three automations to paste into the automation editor (**Edit in YAML**):
+
+1. A morning reminder for each due or overdue chore, sent to whoever's turn it is. A child's chores go to their helper.
+2. A "your turn next" message when a shared chore passes to someone.
+3. Marking a chore done by scanning an NFC tag.
+
+The examples use the people `person.jordan` and `person.taylor`, a child named Sam, and the phones `notify.mobile_app_jordan_phone` and `notify.mobile_app_taylor_phone`. Change them to your own.
+
+### Events
+
+`family_chore_tracker_chore_due` fires once a day at the reminder time (08:00 unless changed in **Members and reminders**), once for every chore that is due or overdue. `days_overdue` counts from the chore's most recent time. Data: `chore`, `chore_id`, `area`, `area_name`, `owner`, `owner_name`, `owner_person`, `helper`, `helper_name`, `helper_person`, `due`, `days_overdue`, `status`, `frequency`, `last_done`, `last_done_by`.
+
+`family_chore_tracker_chore_completed` fires whenever a chore is done. Data: `chore`, `chore_id`, `area`, `area_name`, `completed_by`, `completed_by_name`, `was_owner`, `was_helper`, `next_owner`, `next_owner_name`, `next_owner_person`, `next_helper`, `next_helper_name`, `next_helper_person`, `next_due`, `alternates`.
+
+`owner`, `helper` and similar fields are member keys: a person entity id (`person.jordan`) or a lowercase name (`sam`). The `..._person` fields are always a person entity id or empty, which is handy for picking whose phone to notify.
+
+### Actions
+
+```yaml
+action: family_chore_tracker.complete_chore
+data:
+  chore: Feed the dog    # name, case doesn't matter
+  completed_by: Sam      # optional; defaults to the user who ran it
+  date: "2026-12-19"     # optional; defaults to today
+```
+
+```yaml
+action: family_chore_tracker.add_chore
+data:
+  name: Tidy room
+  area: Kids' Room
+  frequency: 1
+  unit: weeks             # days, weeks or months
+  owner_mode: fixed       # fixed, alternate or anyone
+  people: [Sam]
+  helper: Taylor
+  next_due: "2026-12-21"
+```
+
+The usual to-do actions work too: `todo.update_item` with `status: completed` completes a chore, and `todo.get_items` lists them.
+
+## Development
+
+- `custom_components/family_chore_tracker/`: the integration, with the dashboard cards in `frontend/` and the icon and logo in `brand/`.
+- `examples/`: a dashboard view and automations to paste in.
+- `dev/tests/`: tests. The Python tests use `pytest-homeassistant-custom-component` (run `pytest` from `dev/` with the repository root on the Python path). The card test runs with Node: run `npm install jsdom` in `dev/tests/`, then `node dev/tests/card.test.mjs custom_components/family_chore_tracker/frontend/family-chore-tracker-card.js` from the repository root.
+- `.github/workflows/validate.yml` runs the HACS and hassfest checks on every push.
+- Translations are in `translations/en.json`; custom integrations don't use `strings.json`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,33 @@
+{
+  "entity": {
+    "sensor": {
+      "due": {
+        "default": "mdi:broom"
+      }
+    },
+    "select": {
+      "area_filter": {
+        "default": "mdi:floor-plan"
+      },
+      "person_filter": {
+        "default": "mdi:account-filter"
+      },
+      "due_filter": {
+        "default": "mdi:calendar-filter"
+      }
+    },
+    "todo": {
+      "filtered": {
+        "default": "mdi:filter-variant"
+      }
+    }
+  },
+  "services": {
+    "add_chore": {
+      "service": "mdi:playlist-plus"
+    },
+    "complete_chore": {
+      "service": "mdi:check-circle-outline"
+    }
+  }
+}

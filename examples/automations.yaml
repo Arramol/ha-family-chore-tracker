@@ -1,0 +1,78 @@
+# Example automations for Family Chore Tracker.
+# In Home Assistant: Settings > Automations & scenes > Create automation >
+# Create new automation, then the three dots menu > Edit in YAML, and paste
+# one automation (everything between two "---" lines).
+#
+# Replace notify.mobile_app_jordan_phone and notify.mobile_app_taylor_phone with
+# your own phones' notify actions (Settings > Companion app shows the name).
+
+# 1. Each morning at the reminder time, tell whose turn it is. Sam's chores
+#    go to whoever is helping him that time.
+alias: "Chores: morning reminder"
+description: Sends each due chore to the person whose turn it is, or to Sam's helper.
+mode: queued
+max: 50
+triggers:
+  - trigger: event
+    event_type: family_chore_tracker_chore_due
+variables:
+  # The person to tell: the owner if they're a Home Assistant person,
+  # otherwise the helper. Empty for chores anyone can do.
+  to: "{{ trigger.event.data.owner_person or trigger.event.data.helper_person or '' }}"
+  message: >-
+    {{ trigger.event.data.chore }}
+    {%- if trigger.event.data.area_name != 'No area' %} ({{ trigger.event.data.area_name }}){% endif %}
+    {%- if trigger.event.data.helper_name %}: {{ trigger.event.data.owner_name }}'s turn, {{ trigger.event.data.helper_name }} helping{% endif %}
+    {%- if trigger.event.data.days_overdue > 0 %}, {{ trigger.event.data.days_overdue }} day(s) overdue{% else %}, due today{% endif %}.
+actions:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ to in ['', 'person.jordan'] }}"
+        sequence:
+          - action: notify.mobile_app_jordan_phone
+            data:
+              title: Chores
+              message: "{{ message }}"
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ to in ['', 'person.taylor'] }}"
+        sequence:
+          - action: notify.mobile_app_taylor_phone
+            data:
+              title: Chores
+              message: "{{ message }}"
+---
+# 2. When a shared chore is done, tell the next person it's their turn.
+alias: "Chores: next turn"
+description: Lets Taylor know when a shared chore comes back to her.
+mode: queued
+triggers:
+  - trigger: event
+    event_type: family_chore_tracker_chore_completed
+    event_data:
+      alternates: true
+      next_owner: person.taylor
+actions:
+  - action: notify.mobile_app_taylor_phone
+    data:
+      title: Your turn next
+      message: >-
+        {{ trigger.event.data.completed_by_name or 'Someone' }} did
+        {{ trigger.event.data.chore }}. It's your turn next, due
+        {{ as_datetime(trigger.event.data.next_due).strftime('%a %b %-d') }}.
+---
+# 3. Mark Sam's chore done by scanning an NFC tag (or swap the trigger
+#    for a button).
+alias: "Chores: tag marks feeding the dog done"
+description: Scanning the tag by the dog bowl marks Feed dog done by Sam.
+mode: single
+triggers:
+  - trigger: tag
+    tag_id: REPLACE_WITH_YOUR_TAG_ID
+actions:
+  - action: family_chore_tracker.complete_chore
+    data:
+      chore: Feed dog
+      completed_by: Sam

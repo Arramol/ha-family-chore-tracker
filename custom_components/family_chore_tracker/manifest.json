@@ -1,0 +1,25 @@
+{
+  "domain": "family_chore_tracker",
+  "name": "Family Chore Tracker",
+  "after_dependencies": [
+    "person"
+  ],
+  "categories": [
+    "productivity_information.calendars_todos"
+  ],
+  "codeowners": [
+    "@Arramol"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
+  "documentation": "https://github.com/Arramol/ha-family-chore-tracker",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Arramol/ha-family-chore-tracker/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.1.0"
+}

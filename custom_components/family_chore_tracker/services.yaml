@@ -1,0 +1,65 @@
+complete_chore:
+  fields:
+    chore:
+      required: true
+      example: "Vacuum"
+      selector:
+        text:
+    completed_by:
+      example: "Sam"
+      selector:
+        text:
+    date:
+      selector:
+        date:
+
+add_chore:
+  fields:
+    name:
+      required: true
+      example: "Wipe counters"
+      selector:
+        text:
+    area:
+      selector:
+        area:
+    frequency:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 365
+          mode: box
+    unit:
+      default: weeks
+      selector:
+        select:
+          translation_key: unit
+          options:
+            - days
+            - weeks
+            - months
+    owner_mode:
+      selector:
+        select:
+          translation_key: owner_mode
+          options:
+            - fixed
+            - alternate
+            - anyone
+    people:
+      example: "Jordan, Taylor"
+      selector:
+        text:
+          multiple: true
+    helper:
+      example: "Taylor"
+      selector:
+        text:
+    next_due:
+      selector:
+        date:
+    notes:
+      selector:
+        text:
+          multiline: true

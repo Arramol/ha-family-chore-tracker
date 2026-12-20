@@ -1,0 +1,192 @@
+import { JSDOM } from "jsdom";
+import fs from "fs";
+import assert from "assert/strict";
+
+const src = fs.readFileSync(process.argv[2], "utf8");
+const dom = new JSDOM(`<!doctype html><body></body>`, { runScripts: "outside-only", url: "http://localhost/" });
+const { window } = dom;
+window.eval(src);
+const { choreMatches, dueText } = window.ChoreTrackerCardHelpers;
+
+const chores = [
+  { id: "1", name: "Dishes", area: "kitchen", area_name: "Kitchen", status: "overdue", due: "2026-12-17", days_until_due: -2, owner_name: "Jordan", helper_name: null },
+  { id: "2", name: "Feed dog", area: "kitchen", area_name: "Kitchen", status: "due", due: "2026-12-19", days_until_due: 0, owner_name: "Sam", helper_name: "Taylor" },
+  { id: "3", name: "Recycling", area: null, area_name: "No area", status: "due", due: "2026-12-19", days_until_due: 0, owner_name: "Anyone", helper_name: null },
+  { id: "4", name: "Wipe <b>counters</b>", area: "kitchen", area_name: "Kitchen", status: "upcoming", due: "2026-12-23", days_until_due: 4, owner_name: "Taylor", helper_name: null },
+  { id: "5", name: "Mow", area: "yard", area_name: "Yard", status: "upcoming", due: "2027-01-20", days_until_due: 32, owner_name: "Jordan", helper_name: null },
+];
+const names = (f) => chores.filter((c) => choreMatches(c, f)).map((c) => c.id).join("");
+assert.equal(names({}), "12345");
+assert.equal(names({ due: "today" }), "123");
+assert.equal(names({ due: "overdue" }), "1");
+assert.equal(names({ due: "week" }), "1234");
+assert.equal(names({ due: "10" }), "1234");
+assert.equal(names({ person: "Taylor" }), "234");
+assert.equal(names({ person: "Taylor", include_anyone: false }), "24");
+assert.equal(names({ person: "Anyone" }), "3");
+assert.equal(names({ area: "Kitchen" }), "124");
+assert.equal(names({ area: "kitchen", due: "today" }), "12");
+assert.equal(names({ area: "No area" }), "3");
+assert.equal(dueText(chores[0]), "2 days overdue");
+assert.equal(dueText(chores[1]), "Today");
+assert.match(dueText(chores[4]), /Jan/);
+
+// The element.
+const calls = [];
+const state = { entity_id: "sensor.chores_due", state: "3", attributes: { chores, members: ["Jordan", "Taylor", "Sam"], need_helper: ["Sam"], areas: ["Kitchen", "Yard"] } };
+const hass = {
+  user: { name: "Taylor" },
+  states: { "sensor.chores_due": state },
+  callService: async (d, s, data) => { calls.push([d, s, data]); },
+};
+const Card = window.customElements.get("family-chore-tracker-card");
+assert.ok(Card, "defined");
+const j = (o) => JSON.stringify(o);
+assert.equal(j(window.customCards.map((c) => c.type)), j([
+  "family-chore-tracker-my-chores-card", "family-chore-tracker-due-soon-card", "family-chore-tracker-area-card",
+  "family-chore-tracker-person-card", "family-chore-tracker-card"]));
+assert.ok(window.customCards.every((c) => c.preview && c.name.startsWith("Chores: ") && c.description));
+const stub = (type) => j(window.customElements.get(type).getStubConfig(hass));
+assert.equal(stub("family-chore-tracker-card"), j({ entity: "sensor.chores_due", title: "All chores", due: "all" }));
+assert.equal(stub("family-chore-tracker-my-chores-card"), j({ entity: "sensor.chores_due", title: "My chores today", due: "today", person: "me" }));
+assert.equal(stub("family-chore-tracker-due-soon-card"), j({ entity: "sensor.chores_due", title: "Due this week", due: "week" }));
+assert.equal(stub("family-chore-tracker-area-card"), j({ entity: "sensor.chores_due", title: "Kitchen chores", due: "week", area: "kitchen", show_filters: false }));
+assert.equal(stub("family-chore-tracker-person-card"), j({ entity: "sensor.chores_due", title: "Sam's chores", due: "week", person: "Sam", include_anyone: false, show_filters: false }));
+// Each picker entry renders with its stub config (as the Add card preview does).
+for (const c of window.customCards) {
+  const el = window.document.createElement(c.type);
+  el.setConfig(window.customElements.get(c.type).getStubConfig(hass));
+  el.hass = hass;
+  assert.ok(el.shadowRoot.querySelector(".title").textContent.length > 0, c.type);
+}
+const form = Card.getConfigForm();
+const personField = form.schema.find((f) => f.name === "person");
+assert.equal(j(personField.selector.select.options.map((o) => o.value)), j(["me", "Jordan", "Taylor", "Sam", "Anyone"]));
+assert.equal(personField.selector.select.custom_value, true);
+assert.equal(window.customElements.get("family-chore-tracker-area-card").getConfigForm().schema.length, form.schema.length);
+
+const card = window.document.createElement("family-chore-tracker-card");
+window.document.body.appendChild(card);
+card.setConfig({ title: "My chores", person: "me", due: "today" });
+card.hass = hass;
+const root = card.shadowRoot;
+const rowNames = () => [...root.querySelectorAll(".row .name")].map((e) => e.textContent);
+assert.deepEqual(rowNames(), ["Feed dog", "Recycling"]);
+assert.equal(root.querySelector(".badge").textContent, "2");
+assert.equal(root.querySelectorAll(".row .sub")[0].textContent, "Kitchen · Sam with Taylor");
+// Change this card's filter: person -> Everyone, due -> week.
+const sel = (k) => root.querySelector(`select[data-kind="${k}"]`);
+assert.equal(sel("person").value, "Taylor");
+sel("person").value = ""; sel("person").dispatchEvent(new window.Event("change"));
+assert.deepEqual(rowNames(), ["Dishes", "Feed dog", "Recycling"]);
+sel("due").value = "week"; sel("due").dispatchEvent(new window.Event("change"));
+assert.deepEqual(rowNames(), ["Dishes", "Feed dog", "Recycling", "Wipe <b>counters</b>"]);
+assert.equal(root.querySelector("b"), null, "escaped");
+sel("area").value = "Kitchen"; sel("area").dispatchEvent(new window.Event("change"));
+assert.deepEqual(rowNames(), ["Dishes", "Feed dog", "Wipe <b>counters</b>"]);
+// Remembered on this device for a new card with the same settings.
+const card2 = window.document.createElement("family-chore-tracker-card");
+card2.setConfig({ title: "My chores", person: "me", due: "today" });
+card2.hass = hass;
+assert.equal(card2.shadowRoot.querySelectorAll(".row").length, 3);
+// A second card with other settings is unaffected.
+const card3 = window.document.createElement("family-chore-tracker-card");
+card3.setConfig({ title: "Yard", area: "yard", show_filters: false });
+card3.hass = hass;
+assert.deepEqual([...card3.shadowRoot.querySelectorAll(".row .name")].map((e) => e.textContent), ["Mow"]);
+assert.equal(card3.shadowRoot.querySelector("select"), null);
+// Reset.
+root.querySelector("button.reset").dispatchEvent(new window.Event("click"));
+assert.deepEqual(rowNames(), ["Feed dog", "Recycling"]);
+// Check off.
+root.querySelector('button.check[data-id="2"]').dispatchEvent(new window.Event("click"));
+await new Promise((r) => setTimeout(r, 0));
+assert.equal(JSON.stringify(calls), JSON.stringify([["family_chore_tracker", "complete_chore", { chore: "2" }]]));
+// Missing entity.
+const card4 = window.document.createElement("family-chore-tracker-card");
+card4.setConfig({ entity: "sensor.nope" }); card4.hass = hass;
+assert.match(card4.shadowRoot.textContent, /isn't available/);
+
+// ----- Add chore form -----
+calls.length = 0;
+const fc = window.document.createElement("family-chore-tracker-card");
+fc.setConfig({ title: "Kitchen", area: "kitchen", show_filters: false });
+fc.hass = hass;
+const fr = fc.shadowRoot;
+const field = (name) => fr.querySelector(`.add-form [data-field="${name}"]`);
+const setField = (name, value) => {
+  const el = field(name); el.value = value;
+  el.dispatchEvent(new window.Event(el.tagName === "SELECT" ? "change" : "input"));
+};
+fr.querySelector("button.add").dispatchEvent(new window.Event("click"));
+assert.ok(fr.querySelector(".add-form"), "form opens");
+assert.equal(fr.querySelector("button.add"), null, "add button hidden while form open");
+assert.equal(field("area").value, "Kitchen", "area from card filter");
+assert.equal(field("owner_mode").value, "alternate");
+assert.equal(j([...fr.querySelectorAll("[data-person]")].filter((b) => b.checked).map((b) => b.dataset.person)), j(["Jordan", "Taylor"]));
+assert.equal(field("first").value, "Taylor", "signed-in user goes first");
+assert.equal(field("helper"), null);
+// Empty name is refused without calling the service.
+fr.querySelector(".add-form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+assert.match(fr.querySelector(".add-form .error").textContent, /name/);
+assert.equal(calls.length, 0);
+setField("name", "Wipe counters");
+// Add Sam to the rotation: helper field appears, defaulting to the signed-in grown-up.
+const samBox = fr.querySelector('[data-person="Sam"]');
+samBox.checked = true; samBox.dispatchEvent(new window.Event("change"));
+assert.equal(field("name").value, "Wipe counters", "typing kept after redraw");
+assert.equal(field("helper").value, "Taylor");
+setField("first", "Sam");
+setField("frequency", "2");
+setField("unit", "days");
+setField("notes", "Use the spray");
+// A sensor update while the form is open keeps the form as it is.
+hass.states = { "sensor.chores_due": { ...state } };
+fc.hass = { ...hass };
+assert.equal(field("name").value, "Wipe counters");
+fr.querySelector(".add-form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+await new Promise((r) => setTimeout(r, 0));
+assert.equal(j(calls), j([["family_chore_tracker", "add_chore", {
+  name: "Wipe counters", frequency: 2, unit: "days", owner_mode: "alternate",
+  next_due: calls[0][2].next_due, notes: "Use the spray",
+  people: ["Sam", "Jordan", "Taylor"], area: "Kitchen", helper: "Taylor" }]]));
+assert.match(calls[0][2].next_due, /^\d{4}-\d{2}-\d{2}$/);
+assert.equal(fr.querySelector(".add-form"), null, "form closes after adding");
+
+// Person card prefill: Sam's card -> fixed Sam with a helper.
+calls.length = 0;
+const pc = window.document.createElement("family-chore-tracker-person-card");
+pc.setConfig({ person: "Sam", show_filters: false });
+pc.hass = hass;
+pc.shadowRoot.querySelector("button.add").dispatchEvent(new window.Event("click"));
+const pf = (n) => pc.shadowRoot.querySelector(`.add-form [data-field="${n}"]`);
+assert.equal(pf("owner_mode").value, "fixed");
+assert.equal(pf("person").value, "Sam");
+assert.equal(pf("helper").value, "Taylor");
+assert.equal(pf("area").value, "");
+// Switch to Anyone: no people, no helper sent.
+pf("owner_mode").value = "anyone"; pf("owner_mode").dispatchEvent(new window.Event("change"));
+pf("name").value = "Recycle"; pf("name").dispatchEvent(new window.Event("input"));
+pc.shadowRoot.querySelector(".add-form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+await new Promise((r) => setTimeout(r, 0));
+assert.equal(calls[0][2].owner_mode, "anyone");
+assert.ok(!("people" in calls[0][2]) && !("helper" in calls[0][2]));
+
+// Server error stays in the form.
+const failing = { ...hass, callService: async () => { throw new Error("There's already a chore with that name."); } };
+const ec = window.document.createElement("family-chore-tracker-card");
+ec.setConfig({ show_filters: false }); ec.hass = failing;
+ec.shadowRoot.querySelector("button.add").dispatchEvent(new window.Event("click"));
+const ef = (n) => ec.shadowRoot.querySelector(`.add-form [data-field="${n}"]`);
+ef("name").value = "Dishes"; ef("name").dispatchEvent(new window.Event("input"));
+ec.shadowRoot.querySelector(".add-form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+await new Promise((r) => setTimeout(r, 0));
+assert.match(ec.shadowRoot.querySelector(".add-form .error").textContent, /already a chore/);
+assert.equal(ef("name").value, "Dishes");
+ec.shadowRoot.querySelector(".add-form .cancel").dispatchEvent(new window.Event("click"));
+assert.equal(ec.shadowRoot.querySelector(".add-form"), null);
+// show_add: false hides the button.
+const nc = window.document.createElement("family-chore-tracker-card");
+nc.setConfig({ show_add: false }); nc.hass = hass;
+assert.equal(nc.shadowRoot.querySelector("button.add"), null);
+console.log("card tests passed");

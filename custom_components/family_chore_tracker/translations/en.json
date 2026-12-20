@@ -1,0 +1,281 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Chore list",
+        "description": "One list holds all chores. Each chore gets an area and a person.",
+        "data": {
+          "name": "List name",
+          "people": "People in Home Assistant who do chores",
+          "other_members": "Other members",
+          "reminder_time": "Daily reminder time"
+        },
+        "data_description": {
+          "other_members": "Names of members who aren't people in Home Assistant, such as a child. Add one per line."
+        }
+      },
+      "helpers": {
+        "title": "Helpers",
+        "description": "Pick members who need a grown-up to help with their chores. Their chores will name a helper.",
+        "data": {
+          "need_helper": "Members who need a helper"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name.",
+      "members_required": "Pick or add at least one member."
+    },
+    "abort": {
+      "single_instance_allowed": "Family Chore Tracker is already set up. Use Configure on it to manage chores."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Chores",
+        "menu_options": {
+          "add_chore": "Add a chore",
+          "edit_chore": "Edit a chore",
+          "remove_chores": "Remove chores",
+          "settings": "Members and reminders"
+        }
+      },
+      "add_chore": {
+        "title": "Add a chore",
+        "data": {
+          "name": "Chore",
+          "area": "Area",
+          "frequency": "Repeats every",
+          "unit": "Unit",
+          "owner_mode": "Who does it",
+          "people": "People",
+          "helper": "Helper",
+          "next_due": "Next due",
+          "notes": "Notes"
+        },
+        "data_description": {
+          "people": "For one person's chore, pick just that person. To take turns, pick everyone who takes turns; the first one picked goes first.",
+          "helper": "Needed when someone who needs a helper (such as a child) is picked. Shown only on their turns.",
+          "next_due": "Later due dates follow on from this date, whenever the chore is done. If a time is missed, only the most recent one is kept."
+        }
+      },
+      "edit_chore": {
+        "title": "Edit a chore",
+        "data": {
+          "chore": "Chore"
+        }
+      },
+      "edit_chore_details": {
+        "title": "Edit {chore}",
+        "data": {
+          "name": "Chore",
+          "area": "Area",
+          "frequency": "Repeats every",
+          "unit": "Unit",
+          "owner_mode": "Who does it",
+          "people": "People",
+          "helper": "Helper",
+          "next_due": "Next due",
+          "notes": "Notes",
+          "turn": "Whose turn it is now"
+        },
+        "data_description": {
+          "people": "For one person's chore, pick just that person. To take turns, pick everyone who takes turns; the first one picked goes first.",
+          "helper": "Needed when someone who needs a helper (such as a child) is picked. Shown only on their turns.",
+          "next_due": "Later due dates follow on from this date, whenever the chore is done. If a time is missed, only the most recent one is kept.",
+          "turn": "Only used when the chore takes turns."
+        }
+      },
+      "remove_chores": {
+        "title": "Remove chores",
+        "data": {
+          "chore": "Chores to remove"
+        }
+      },
+      "settings": {
+        "title": "Members and reminders",
+        "data": {
+          "people": "People in Home Assistant who do chores",
+          "other_members": "Other members",
+          "reminder_time": "Daily reminder time"
+        },
+        "data_description": {
+          "other_members": "Names of members who aren't people in Home Assistant, such as a child. Add one per line.",
+          "reminder_time": "Each day at this time, a family_chore_tracker_chore_due event fires for every chore that is due or overdue."
+        }
+      },
+      "helpers": {
+        "title": "Helpers",
+        "description": "Pick members who need a grown-up to help with their chores. Their chores will name a helper.",
+        "data": {
+          "need_helper": "Members who need a helper"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name.",
+      "members_required": "Pick or add at least one member.",
+      "duplicate_name": "There's already a chore with that name.",
+      "invalid_owner_mode": "Choose who does the chore.",
+      "fixed_needs_one_person": "For one person's chore, pick exactly one person.",
+      "alternate_needs_two_people": "To take turns, pick at least two people.",
+      "helper_required": "Someone picked needs a helper. Choose a helper.",
+      "helper_needs_help": "The helper can't be someone who needs a helper.",
+      "unknown_member": "One of the members picked is no longer on the list."
+    },
+    "abort": {
+      "not_loaded": "The chore list isn't loaded. Check its status on the integration page.",
+      "chore_not_found": "That chore no longer exists."
+    }
+  },
+  "selector": {
+    "unit": {
+      "options": {
+        "days": "Days",
+        "weeks": "Weeks",
+        "months": "Months"
+      }
+    },
+    "owner_mode": {
+      "options": {
+        "fixed": "Always the same person",
+        "alternate": "Take turns",
+        "anyone": "Anyone"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "due": {
+        "name": "Due"
+      }
+    },
+    "todo": {
+      "filtered": {
+        "name": "Filtered"
+      }
+    },
+    "select": {
+      "area_filter": {
+        "name": "Area filter"
+      },
+      "person_filter": {
+        "name": "Person filter"
+      },
+      "due_filter": {
+        "name": "Due filter",
+        "state": {
+          "all": "Any time",
+          "overdue": "Overdue",
+          "today": "Due today or overdue",
+          "week": "Due within a week",
+          "month": "Due within a month"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "name_required": {
+      "message": "Enter a name."
+    },
+    "members_required": {
+      "message": "Pick or add at least one member."
+    },
+    "duplicate_name": {
+      "message": "There's already a chore with that name."
+    },
+    "invalid_owner_mode": {
+      "message": "Choose who does the chore."
+    },
+    "fixed_needs_one_person": {
+      "message": "For one person's chore, pick exactly one person."
+    },
+    "alternate_needs_two_people": {
+      "message": "To take turns, pick at least two people."
+    },
+    "helper_required": {
+      "message": "Someone picked needs a helper. Choose a helper."
+    },
+    "helper_needs_help": {
+      "message": "The helper can't be someone who needs a helper."
+    },
+    "unknown_member": {
+      "message": "One of the members picked is no longer on the list."
+    },
+    "chore_not_found": {
+      "message": "No chore named {chore}."
+    },
+    "not_loaded": {
+      "message": "The chore list isn't set up or isn't loaded."
+    },
+    "unknown_member_named": {
+      "message": "{member} isn't a member of the chore list."
+    },
+    "unknown_area": {
+      "message": "No area named {area}."
+    }
+  },
+  "services": {
+    "complete_chore": {
+      "name": "Complete chore",
+      "description": "Marks a chore done, passes the turn on, and sets the next due date.",
+      "fields": {
+        "chore": {
+          "name": "Chore",
+          "description": "The chore's name."
+        },
+        "completed_by": {
+          "name": "Completed by",
+          "description": "Who did it: a member's name. If left out, the person linked to the user who ran the action is used."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day it was done. Defaults to today."
+        }
+      }
+    },
+    "add_chore": {
+      "name": "Add chore",
+      "description": "Adds a repeating chore.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The chore's name."
+        },
+        "area": {
+          "name": "Area",
+          "description": "Where the chore is done."
+        },
+        "frequency": {
+          "name": "Repeats every",
+          "description": "How many units between times."
+        },
+        "unit": {
+          "name": "Unit",
+          "description": "Days, weeks or months."
+        },
+        "owner_mode": {
+          "name": "Who does it",
+          "description": "Always the same person, take turns, or anyone. Defaults to taking turns when two or more people are given."
+        },
+        "people": {
+          "name": "People",
+          "description": "Members' names. Defaults to everyone who doesn't need a helper."
+        },
+        "helper": {
+          "name": "Helper",
+          "description": "Who helps, when someone who needs a helper is given."
+        },
+        "next_due": {
+          "name": "Next due",
+          "description": "When it's first due. Defaults to today."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Extra details shown under the chore."
+        }
+      }
+    }
+  }
+}
